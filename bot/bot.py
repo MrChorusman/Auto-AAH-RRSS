@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
 Bot de Telegram para aprobar publicaciones.
-Responde a: /publicar_x (publica en X), /ver (muestra borrador), /cancelar (borra borrador).
+Responde a: /publicar_x, /publicar_instagram, /publicar_tiktok, /ver (muestra borrador), /cancelar (borra borrador).
 Puedes usar tu bot @MrChorusman_bot poniendo su token en TELEGRAM_BOT_TOKEN.
 """
+import asyncio
 import sys
 from pathlib import Path
 
@@ -45,13 +46,11 @@ async def cmd_publicar_x(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         return
     copy_x = b["copies"].get("x", {}).get("copy", "")
     img = b.get("imagen_path")
-    ok = publicar_x(copy_x, Path(img) if img else None)
+    ok, msg = await asyncio.to_thread(publicar_x, copy_x, Path(img) if img else None)
     if ok:
-        await update.message.reply_text("✅ Publicado en X.")
+        await update.message.reply_text(f"✅ {msg}")
     else:
-        await update.message.reply_text(
-            "❌ Error al publicar en X. Revisa TWITTER_* en .env y que el borrador tenga imagen."
-        )
+        await update.message.reply_text(f"❌ Error al publicar en X: {msg}")
 
 
 async def cmd_publicar_instagram(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -64,9 +63,10 @@ async def cmd_publicar_instagram(update: Update, context: ContextTypes.DEFAULT_T
         return
     copy_ig = b["copies"].get("instagram", {}).get("copy", "")
     img = b.get("imagen_path")
-    ok, msg = publicar_instagram(copy_ig, Path(img) if img else None)
+    await update.message.reply_text("⏳ Subiendo imagen a GitHub Pages y publicando en Instagram (puede tardar 1-2 min)...")
+    ok, msg = await asyncio.to_thread(publicar_instagram, copy_ig, Path(img) if img else None)
     if ok:
-        await update.message.reply_text("✅ Publicado en Instagram.")
+        await update.message.reply_text(f"✅ {msg}")
     else:
         await update.message.reply_text(f"❌ Error al publicar en Instagram: {msg}")
 
@@ -81,9 +81,10 @@ async def cmd_publicar_tiktok(update: Update, context: ContextTypes.DEFAULT_TYPE
         return
     copy_tt = b["copies"].get("tiktok", {}).get("copy", "")
     img = b.get("imagen_path")
-    ok, msg = publicar_tiktok(copy_tt, Path(img) if img else None)
+    await update.message.reply_text("⏳ Subiendo imagen a GitHub Pages y publicando en TikTok (puede tardar 1-2 min)...")
+    ok, msg = await asyncio.to_thread(publicar_tiktok, copy_tt, Path(img) if img else None)
     if ok:
-        await update.message.reply_text("✅ Publicacion TikTok iniciada.")
+        await update.message.reply_text(f"✅ {msg}")
     else:
         await update.message.reply_text(f"❌ Error al publicar en TikTok: {msg}")
 
