@@ -74,10 +74,11 @@ def main() -> int:
     imagenes.extend(variantes_logo)
     imagen_principal = imagenes[0]
 
-    # Vídeo vertical 9:16 para TikTok y Reels (a partir del collage, o de la imagen principal si no hay)
+    # Vídeo vertical 9:16 para TikTok y Reels (estilo cinta de casete con el tracklist)
     video_path = None
     try:
-        video_path = generar_video_vertical(imagen_principal, ep.titulo, OUTPUT_DIR, prefijo="aah")
+        pistas = ep.bandas_y_canciones or [(b, "") for b in ep.bandas]
+        video_path = generar_video_vertical(pistas, ep.titulo, OUTPUT_DIR, prefijo="aah")
     except Exception as e:
         print(f"No se pudo generar el vídeo vertical: {e}")
 
