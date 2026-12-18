@@ -11,6 +11,7 @@ Configuración (.env):
 - ELEVENLABS_MODEL     modelo (por defecto eleven_v4)
 """
 import base64
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -19,6 +20,10 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import requests
 
 from config import ELEVENLABS_API_KEY, ELEVENLABS_MODEL, ELEVENLABS_VOICE_ID
+
+# Cómo se escribe el nombre del programa para que la voz lo diga de corrido («Aaltas Horas»,
+# sin separar la «A»). Cambiable con NOMBRE_HABLADO en .env.
+NOMBRE_HABLADO = os.getenv("NOMBRE_HABLADO", "Aaltas Horas")
 
 Palabra = Dict[str, object]  # {"text": str, "start": float, "end": float}
 
@@ -49,7 +54,7 @@ def guion_locucion(titulo_episodio: str, bandas: Sequence[str], num_episodio: st
         temporada, numero = temporada.lstrip("0") or "0", numero.lstrip("0") or "0"
         episodio = f" Episodio {temporada} por {numero}, ya disponible."
     tag = "[excited] " if ELEVENLABS_MODEL.startswith(("eleven_v3", "eleven_v4")) else ""
-    return f"{tag}¡Buenas noches, gente! Esto es lo que suena esta semana en A Altas Horas. {lista}{episodio} ¡Escúchalo en el enlace de la bio!"
+    return f"{tag}¡Buenas noches, gente! Esto es lo que suena esta semana en {NOMBRE_HABLADO}. {lista}{episodio} ¡Escúchalo en el enlace de la bio!"
 
 
 def generar_locucion(texto: str, destino: Path) -> Tuple[Path, List[Palabra]]:
