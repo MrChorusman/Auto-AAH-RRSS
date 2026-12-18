@@ -7,7 +7,7 @@ pueda sincronizar el tracklist y los fragmentos de canciones con la voz.
 
 Configuración (.env):
 - ELEVENLABS_API_KEY   clave de la API
-- ELEVENLABS_VOICE_ID  voz (por defecto Fernando Martínez: dlGxemPxFMTY7iXagmOj)
+- ELEVENLABS_VOICE_ID  voz (por defecto Marcos, español peninsular: wfwG5A1z7UhZfYQ68gAv)
 - ELEVENLABS_MODEL     modelo (por defecto eleven_v4)
 """
 import base64

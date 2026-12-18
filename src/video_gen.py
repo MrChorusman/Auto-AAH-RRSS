@@ -217,6 +217,28 @@ def _leer_audio(ruta: Path):
     return np.frombuffer(out, dtype=np.float32).reshape(-1, 2).copy()
 
 
+def _elegir_fragmento(audio, largo: float = 8.0):
+    """
+    De una canción completa toma el tramo con más energía (suele ser el estribillo)
+    entre el 25 % y el 75 % del tema. De una preescucha corta, empieza en el segundo 8.
+    """
+    import numpy as np
+
+    dur = len(audio) / SR
+    if dur < 60:
+        ini = int(INICIO_PREESCUCHA * SR) if dur > INICIO_PREESCUCHA * 1.5 else 0
+        return audio[ini:]
+    mono = np.abs(audio).mean(axis=1)
+    paso = SR // 2
+    n = len(mono) // paso
+    energia = mono[: n * paso].reshape(n, paso).mean(axis=1)
+    ventana = int(largo * 2)
+    suma = np.convolve(energia, np.ones(ventana), "valid")
+    lo, hi = int(n * 0.25), max(int(n * 0.25) + 1, min(len(suma), int(n * 0.75)))
+    mejor = lo + int(np.argmax(suma[lo:hi]))
+    return audio[mejor * paso:]
+
+
 def _envolvente(n: int, sube: float, baja: float):
     import numpy as np
 
@@ -394,7 +416,7 @@ def generar_video_vertical(
             for f in list(fragmentos)[: len(pistas)]:
                 try:
                     a = _leer_audio(Path(f)) if f else None
-                    frags.append(a[int(INICIO_PREESCUCHA * SR):] if a is not None and len(a) > INICIO_PREESCUCHA * SR * 1.5 else a)
+                    frags.append(_elegir_fragmento(a) if a is not None else None)
                 except Exception:
                     frags.append(None)
         audio, solo_voz, tiempos = _plan_con_locucion(voz, locucion[1], pistas, frags)

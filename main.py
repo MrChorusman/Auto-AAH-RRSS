@@ -23,6 +23,7 @@ from src.image_collage import generar_collage, generar_collage_con_imagenes
 from src.video_gen import generar_video_vertical, separar_titulo
 from src.locucion import generar_locucion, guion_locucion
 from src.musica import descargar_preescucha
+from src.canciones import buscar_canciones
 from src.copy_gen import generar_copy_y_hashtags
 from src.estado_borrador import guardar_borrador
 from src.telegram_send import enviar_borrador, enviar_sin_bandas
@@ -87,10 +88,11 @@ def main() -> int:
                 num, _ = separar_titulo(ep.titulo)
                 guion = guion_locucion(ep.titulo, [b for b, _ in pistas], num)
                 locucion = generar_locucion(guion, OUTPUT_DIR / "aah_locucion.mp3")
-                fragmentos = [
-                    descargar_preescucha(b, c, OUTPUT_DIR / f"aah_fragmento_{i}.m4a") if c else None
-                    for i, (b, c) in enumerate(pistas)
-                ]
+                # Primero las canciones que subís a canciones/<episodio>/; si falta alguna, iTunes
+                fragmentos = buscar_canciones(pistas, num)
+                for i, (b, c) in enumerate(pistas):
+                    if fragmentos[i] is None and c:
+                        fragmentos[i] = descargar_preescucha(b, c, OUTPUT_DIR / f"aah_fragmento_{i}.m4a")
             except Exception as e:
                 print(f"Sin locución (se hace el vídeo corto sin voz): {e}")
                 locucion, fragmentos = None, None
