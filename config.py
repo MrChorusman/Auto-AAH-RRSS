@@ -26,3 +26,8 @@ TIKTOK_OPEN_ID = os.getenv("TIKTOK_OPEN_ID", "")
 
 # Carpeta donde guardar borradores y assets para revisión
 OUTPUT_DIR = BASE_DIR / "generado"
+
+# Locución del vídeo vertical (ElevenLabs). Voz por defecto: Fernando Martínez
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
+ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "dlGxemPxFMTY7iXagmOj")
+ELEVENLABS_MODEL = os.getenv("ELEVENLABS_MODEL", "eleven_v4")

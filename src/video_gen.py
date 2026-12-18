@@ -127,7 +127,7 @@ def _prog(t: float, inicio: float, dur: float) -> float:
     return max(0.0, min(1.0, (t - inicio) / dur))
 
 
-def _separar_titulo(titulo: str) -> Tuple[str, str]:
+def separar_titulo(titulo: str) -> Tuple[str, str]:
     """'A Altas Horas 6x12 - Temples, Tigercub y más' -> ('6x12', 'Temples, Tigercub y más')."""
     m = re.search(r"\b(\d{1,2}\s*[xX]\s*\d{1,3})\b", titulo)
     num = m.group(1).replace(" ", "").lower() if m else ""
@@ -197,6 +197,157 @@ def _dibujar_bobinas(capa: Image.Image, avance: float, angulo: float) -> None:
             d.ellipse([px - 6, py - 6, px + 6, py + 6], fill=(60, 60, 64))
 
 
+# --- Audio: locución + fragmentos de canciones ---
+SR = 44100
+FRAGMENTO = 2.6       # segundos de canción tras nombrar cada banda
+VOL_FONDO = 0.22      # canción por debajo de la voz
+VOL_FRAGMENTO = 0.85  # canción sola
+INICIO_PREESCUCHA = 8.0  # segundo de la preescucha desde el que se toma el fragmento
+
+
+def _leer_audio(ruta: Path):
+    """Decodifica cualquier audio a float32 estéreo 44.1 kHz con ffmpeg."""
+    import numpy as np
+
+    out = subprocess.run(
+        [_ffmpeg_exe(), "-v", "error", "-i", str(ruta), "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"],
+        capture_output=True,
+        check=True,
+    ).stdout
+    return np.frombuffer(out, dtype=np.float32).reshape(-1, 2).copy()
+
+
+def _envolvente(n: int, sube: float, baja: float):
+    import numpy as np
+
+    env = np.ones(n, dtype=np.float32)
+    a, b = min(n, int(sube * SR)), min(n, int(baja * SR))
+    if a:
+        env[:a] = np.linspace(0, 1, a)
+    if b:
+        env[n - b:] *= np.linspace(1, 0, b)
+    return env[:, None]
+
+
+def _plan_con_locucion(voz, palabras, pistas, fragmentos):
+    """
+    Reordena la locución intercalando un fragmento de cada canción justo después
+    de nombrar su banda. Devuelve (audio_mezcla, pista_voz, tiempos).
+    tiempos = {"pistas": [(inicio, fin), ...], "outro": t, "total": t}
+    """
+    import numpy as np
+
+    from src.locucion import localizar_bandas
+
+    marcas = localizar_bandas(palabras, [b for b, _ in pistas])
+    dur_voz = len(voz) / SR
+    # Trozos de voz: intro, uno por banda (hasta el final de su nombre) y cierre
+    cortes = [0.0]
+    for m in marcas:
+        if m:
+            cortes.append(min(dur_voz, m[1] + 0.08))
+    validos = [i for i, m in enumerate(marcas) if m]
+    primera = marcas[validos[0]][0] - 0.05 if validos else dur_voz
+    trozos_voz = [(0.0, max(0.0, primera))]
+    prev = max(0.0, primera)
+    for i in validos:
+        fin = min(dur_voz, marcas[i][1] + 0.08)
+        trozos_voz.append((prev, fin))
+        prev = fin
+    trozos_voz.append((prev, dur_voz))
+
+    mezcla, solo_voz = [], []
+    t = 0.0
+    tiempos_pista = [None] * len(pistas)
+
+    def añadir(voz_seg, musica_seg=None, vol_musica=None):
+        nonlocal t
+        n = max(len(voz_seg), len(musica_seg) if musica_seg is not None else 0)
+        bloque = np.zeros((n, 2), dtype=np.float32)
+        vbloque = np.zeros((n, 2), dtype=np.float32)
+        bloque[: len(voz_seg)] += voz_seg
+        vbloque[: len(voz_seg)] += voz_seg
+        if musica_seg is not None:
+            bloque[: len(musica_seg)] += musica_seg * vol_musica[: len(musica_seg)]
+        mezcla.append(bloque)
+        solo_voz.append(vbloque)
+        t += n / SR
+
+    def seg(a, b):
+        return voz[int(a * SR): int(b * SR)]
+
+    add_intro = seg(*trozos_voz[0])
+    añadir(add_intro)
+    musica_pendiente = None
+    for k, i in enumerate(validos):
+        v = seg(*trozos_voz[k + 1])
+        inicio = t
+        nombre_dur = len(v) / SR
+        musica = None
+        if fragmentos and i < len(fragmentos) and fragmentos[i] is not None:
+            f = fragmentos[i]
+            largo = int((nombre_dur + FRAGMENTO) * SR)
+            musica = f[:largo]
+            if len(musica) < largo:
+                musica = np.pad(musica, ((0, largo - len(musica)), (0, 0)))
+            musica = musica * _envolvente(len(musica), 0.15, 0.35)
+            vol = np.full((len(musica), 1), VOL_FRAGMENTO, dtype=np.float32)
+            vol[: int(nombre_dur * SR)] = VOL_FONDO
+            añadir(v, musica, vol)
+            musica_pendiente = f
+        else:
+            añadir(np.pad(v, ((0, int(0.6 * SR)), (0, 0))))
+        tiempos_pista[i] = (inicio, t)
+    # Cierre: la voz final con la última canción de fondo, apagándose
+    outro = seg(*trozos_voz[-1])
+    t_outro = t
+    cola = int(0.8 * SR)
+    v_out = np.pad(outro, ((0, cola), (0, 0)))
+    if musica_pendiente is not None:
+        ini = int(FRAGMENTO * SR)
+        fondo = musica_pendiente[ini: ini + len(v_out)]
+        fondo = np.pad(fondo, ((0, len(v_out) - len(fondo)), (0, 0))) * _envolvente(len(v_out), 0.1, 1.5)
+        añadir(v_out, fondo, np.full((len(v_out), 1), VOL_FONDO, dtype=np.float32))
+    else:
+        añadir(v_out)
+    audio = np.concatenate(mezcla)
+    pico = float(np.abs(audio).max()) or 1.0
+    if pico > 0.98:
+        audio = audio * (0.98 / pico)
+    # Pistas que la voz no nombró: se reparten en el hueco más cercano
+    for i, tp in enumerate(tiempos_pista):
+        if tp is None:
+            prev_fin = max([x[1] for x in tiempos_pista[:i] if x] or [len(add_intro) / SR])
+            tiempos_pista[i] = (prev_fin, prev_fin)
+    return audio, np.concatenate(solo_voz), {"pistas": tiempos_pista, "outro": t_outro, "total": t}
+
+
+def _cargar_avatar(nombre: str, diametro: int):
+    """Avatar recortado en círculo con borde. Devuelve (imagen, boca_xy, boca_ancho) a escala."""
+    ruta = Path(__file__).resolve().parent.parent / "assets" / "avatares" / f"{nombre}.png"
+    if not ruta.exists():
+        return None
+    datos = AVATARES.get(nombre, {})
+    img = Image.open(ruta).convert("RGB")
+    esc = diametro / img.width
+    img = img.resize((diametro, diametro), Image.Resampling.LANCZOS)
+    borde = 10
+    lienzo = Image.new("RGBA", (diametro + 2 * borde, diametro + 2 * borde), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lienzo)
+    d.ellipse([0, 0, diametro + 2 * borde - 1, diametro + 2 * borde - 1], fill=CARCASA)
+    mascara = Image.new("L", (diametro, diametro), 0)
+    ImageDraw.Draw(mascara).ellipse([0, 0, diametro - 1, diametro - 1], fill=255)
+    lienzo.paste(img, (borde, borde), mascara)
+    bx, by = datos.get("boca", (img.width // 2, int(img.height * 0.7)))
+    return lienzo, (borde + int(bx * esc), borde + int(by * esc)), int(datos.get("boca_ancho", 40) * esc)
+
+
+# Posición de la boca en cada avatar (en píxeles de la imagen original de 280x280)
+AVATARES = {
+    "ibanez": {"boca": (143, 196), "boca_ancho": 44},
+}
+
+
 def generar_video_vertical(
     bandas_y_canciones: Sequence[Tuple[str, str]],
     titulo_episodio: str,
@@ -205,20 +356,75 @@ def generar_video_vertical(
     duracion: float = 10.0,
     fps: int = 30,
     audio_path: Optional[Path] = None,
+    locucion: Optional[Tuple[Path, list]] = None,
+    fragmentos: Optional[Sequence[Optional[Path]]] = None,
+    avatar: Optional[str] = "ibanez",
 ) -> Path:
     """
     Crea el MP4 vertical "cinta de casete" con el tracklist del episodio.
     bandas_y_canciones: [(banda, canción), ...] (la canción puede ir vacía); se muestran hasta 7.
-    Si se pasa audio_path se usa como pista de audio; si no, lleva una pista en silencio.
+
+    Con `locucion` (ruta del audio, palabras con tiempos de src.locucion) el vídeo dura
+    lo que la voz: tras nombrar cada banda suena un fragmento de su canción
+    (`fragmentos`, una ruta de audio por pista o None), el tracklist avanza a ese
+    ritmo y el avatar mueve la boca con la voz.
+    Sin locución: 10 s con animación fija y `audio_path` (o silencio) de fondo.
     """
+    import numpy as np
+
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     pistas = [(b.strip(), (c or "").strip()) for b, c in bandas_y_canciones if b and b.strip()][:7]
     if not pistas:
         raise ValueError("Se necesita al menos una banda para el tracklist")
 
-    num, texto_titulo = _separar_titulo(titulo_episodio)
+    num, texto_titulo = separar_titulo(titulo_episodio)
     random.seed(titulo_episodio)
+
+    # --- Audio y tiempos ---
+    mezcla_wav = None
+    nivel_voz = None
+    t_titulo = (0.7, 1.0)
+    t_tracklist = 1.6
+    if locucion:
+        voz = _leer_audio(Path(locucion[0]))
+        frags = None
+        if fragmentos:
+            frags = []
+            for f in list(fragmentos)[: len(pistas)]:
+                try:
+                    a = _leer_audio(Path(f)) if f else None
+                    frags.append(a[int(INICIO_PREESCUCHA * SR):] if a is not None and len(a) > INICIO_PREESCUCHA * SR * 1.5 else a)
+                except Exception:
+                    frags.append(None)
+        audio, solo_voz, tiempos = _plan_con_locucion(voz, locucion[1], pistas, frags)
+        duracion = tiempos["total"]
+        mezcla_wav = output_dir / f"{prefijo}_video_audio.wav"
+        import wave
+
+        with wave.open(str(mezcla_wav), "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
+        audio_path = mezcla_wav
+        # Nivel de la voz por fotograma (para la boca del avatar)
+        por_frame = SR // fps
+        mono = np.abs(solo_voz).mean(axis=1)
+        n_fr = int(len(mono) / por_frame) + 1
+        mono = np.pad(mono, (0, n_fr * por_frame - len(mono)))
+        rms = np.sqrt((mono.reshape(n_fr, por_frame) ** 2).mean(axis=1))
+        nivel_voz = np.clip(rms / (np.percentile(rms[rms > 0], 90) if (rms > 0).any() else 1), 0, 1)
+        aparece = [tp[0] for tp in tiempos["pistas"]]
+        sonando_de = tiempos["pistas"]
+        t_cta = tiempos["outro"]
+        t_tracklist = max(0.9, aparece[0] - 0.6)
+    else:
+        paso_pista = min(0.45, (duracion * 0.45) / max(1, len(pistas)))
+        aparece = [t_tracklist + 0.3 + n * paso_pista for n in range(len(pistas))]
+        t_fin_lista = aparece[-1] + 0.3
+        sonando_de = None
+        t_cta = min(t_fin_lista + 0.3, duracion - 2.5)
 
     # --- Capas estáticas ---
     fondo = ImageChops.overlay(Image.new("RGB", (ANCHO, ALTO), PAPEL), _grano((ANCHO, ALTO)))
@@ -231,8 +437,9 @@ def generar_video_vertical(
     for k, linea in enumerate(lineas_titulo):
         dt.text((30, k * 50), linea, font=f_titulo, fill=AZUL_BOLI)
 
+    av = _cargar_avatar(avatar, 290) if (avatar and locucion) else None
     f_banda, f_cancion, f_num = _font("monob", 38), _font("mono", 28), _font("monob", 38)
-    max_w = ANCHO - 200 - 110
+    max_w = (ANCHO - 200 - 110) if av is None else 430
     capas_pista = []
     for n, (banda, cancion) in enumerate(pistas, 1):
         capa = Image.new("RGBA", (ANCHO, TRACK_PASO), (0, 0, 0, 0))
@@ -260,13 +467,6 @@ def generar_video_vertical(
     tx = 110 + _ancho(f_cta, texto_cta) + 30
     dc.polygon([(tx, 22), (tx, 62), (tx + 34, 42)], fill=ROJO)
 
-    # --- Tiempos ---
-    t_titulo = (0.7, 1.0)
-    t_tracklist = 1.6
-    paso_pista = min(0.45, (duracion * 0.45) / max(1, len(pistas)))
-    t_fin_lista = t_tracklist + 0.3 + paso_pista * len(pistas)
-    t_cta = min(t_fin_lista + 0.3, duracion - 2.5)
-
     salida = output_dir / f"{prefijo}_video_vertical.mp4"
     cmd = [
         _ffmpeg_exe(), "-y", "-loglevel", "error",
@@ -280,14 +480,15 @@ def generar_video_vertical(
         "-map", "0:v", "-map", "1:a",
         "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
         "-profile:v", "high", "-movflags", "+faststart",
-        "-c:a", "aac", "-b:a", "128k",
-        "-af", f"afade=t=out:st={max(0.0, duracion - 1):.2f}:d=1",
+        "-c:a", "aac", "-b:a", "160k",
+        "-af", f"afade=t=out:st={max(0.0, duracion - 0.6):.2f}:d=0.6",
         "-t", f"{duracion:.2f}",
         str(salida),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
 
     negro = Image.new("RGB", (ANCHO, ALTO), (0, 0, 0))
+    av_x, av_y = 660, track_y0 + 30
     try:
         for i in range(int(round(duracion * fps))):
             t = i / fps
@@ -315,18 +516,45 @@ def generar_video_vertical(
             if p_cab > 0:
                 frame.paste(cabecera_tl, (int(-40 * (1 - p_cab)), track_y0), _alpha(cabecera_tl, p_cab))
             sonando = None
-            if t >= t_fin_lista:
+            if sonando_de is not None:
+                for n, (a, b) in enumerate(sonando_de):
+                    if a <= t < max(b, a + 0.01) and t < t_cta:
+                        sonando = n
+            elif t >= t_fin_lista:
                 sonando = int((t - t_fin_lista) / 0.6) % len(pistas)
             for n, capa in enumerate(capas_pista):
-                p = _ease_out(_prog(t, t_tracklist + 0.3 + n * paso_pista, 0.35))
+                p = _ease_out(_prog(t, aparece[n], 0.35))
                 if p <= 0:
                     continue
                 y = track_y0 + 80 + n * TRACK_PASO
                 if sonando == n:
-                    ImageDraw.Draw(frame).rectangle([96, y - 6, ANCHO - 96, y + TRACK_PASO - 10], fill=(244, 236, 214))
+                    ancho_resalte = ANCHO - 96 if av is None else av_x - 20
+                    ImageDraw.Draw(frame).rectangle([96, y - 6, ancho_resalte, y + TRACK_PASO - 10], fill=(244, 236, 214))
                 frame.paste(capa, (int(60 * (1 - p)), y), _alpha(capa, p))
                 if sonando == n:
                     ImageDraw.Draw(frame).polygon([(66, y + 8), (66, y + 36), (88, y + 22)], fill=ROJO)
+
+            # Avatar: entra con rebote, se balancea y mueve la boca con la voz
+            if av is not None:
+                img_av, (bx, by), bw = av
+                p_av = _ease_out_back(_prog(t, 0.3, 0.6))
+                if p_av > 0:
+                    nivel = float(nivel_voz[min(i, len(nivel_voz) - 1)]) if nivel_voz is not None else 0.0
+                    cara = img_av.copy()
+                    if nivel > 0.12:
+                        dcar = ImageDraw.Draw(cara)
+                        alto = max(4, int(bw * 0.55 * nivel))
+                        dcar.ellipse([bx - bw // 2, by - alto // 3, bx + bw // 2, by + alto], fill=(90, 30, 30))
+                        dcar.ellipse([bx - bw // 3, by + alto // 2, bx + bw // 3, by + alto], fill=(190, 80, 80))
+                    ang = 3 * math.sin(t * 2.2) + 4 * nivel
+                    cara = cara.rotate(ang, resample=Image.BICUBIC, expand=False)
+                    esc = max(0.05, p_av)
+                    if esc != 1:
+                        tam = max(1, int(cara.width * esc))
+                        cara = cara.resize((tam, tam), Image.Resampling.BILINEAR)
+                    cx = av_x + (img_av.width - cara.width) // 2
+                    cy = av_y + (img_av.height - cara.height) // 2 - int(6 * nivel)
+                    frame.paste(cara, (cx, cy), cara)
 
             # Llamada a la bio con un leve vaivén
             p_cta = _ease_out(_prog(t, t_cta, 0.5))
@@ -344,6 +572,8 @@ def generar_video_vertical(
     err = proc.stderr.read().decode("utf-8", "ignore")
     if proc.wait() != 0:
         raise RuntimeError(f"ffmpeg falló: {err.strip()[:500]}")
+    if mezcla_wav and mezcla_wav.exists():
+        mezcla_wav.unlink()
     return salida
 
 
