@@ -1,0 +1,456 @@
+{
+  "version": 1,
+  "actualizado": "2026-12-17T19:00:00Z",
+  "items": [
+    {
+      "id": "ep-demo-semana",
+      "tipo": "episodio",
+      "estado": "borrador",
+      "titulo": "Episodio de ejemplo 15x12",
+      "episodio": {
+        "guid": "guid-demo",
+        "titulo": "Episodio de ejemplo 15x12",
+        "bandas": [
+          "Banda Ejemplo Uno",
+          "Banda Ejemplo Dos",
+          "Banda Ejemplo Tres",
+          "Banda Ejemplo Cuatro",
+          "Banda Ejemplo Cinco",
+          "Banda Ejemplo Seis",
+          "Banda Ejemplo Siete"
+        ],
+        "enlace": "",
+        "fecha": "2026-12-14T22:00:00"
+      },
+      "redes": {
+        "x": {
+          "activa": true,
+          "copy": "🕐 Episodio de ejemplo 15x12\n\nNuevo episodio listo para escuchar 🎧\nhttps://t.co/6JkMQXIgit",
+          "hashtags": [
+            "#indie",
+            "#podcast",
+            "#musica",
+            "#AAltasHoras",
+            "#LosBenditosTarados",
+            "#BandaEjemploUno",
+            "#BandaEjemploDos",
+            "#BandaEjemploTres",
+            "#BandaEjemploCuatro",
+            "#BandaEjemploCinco",
+            "#BandaEjemploSeis",
+            "#BandaEjemploSiete"
+          ],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        },
+        "instagram": {
+          "activa": true,
+          "copy": "Nuevo episodio: Episodio de ejemplo 15x12\n\nNuevo episodio listo para escuchar 🎧 Enlace en bio.",
+          "hashtags": [
+            "#indie",
+            "#podcast",
+            "#musica",
+            "#AAltasHoras",
+            "#LosBenditosTarados",
+            "#BandaEjemploUno",
+            "#BandaEjemploDos",
+            "#BandaEjemploTres",
+            "#BandaEjemploCuatro",
+            "#BandaEjemploCinco",
+            "#BandaEjemploSeis",
+            "#BandaEjemploSiete",
+            "#indiespanish",
+            "#nuevomusic",
+            "#goodmusic"
+          ],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        },
+        "tiktok": {
+          "activa": true,
+          "copy": "🕐 Episodio de ejemplo 15x12\n\nNuevo episodio listo para escuchar 🎧 Enlace en bio.",
+          "hashtags": [
+            "#indie",
+            "#podcast",
+            "#musica",
+            "#AAltasHoras",
+            "#LosBenditosTarados",
+            "#BandaEjemploUno",
+            "#BandaEjemploDos",
+            "#BandaEjemploTres",
+            "#BandaEjemploCuatro",
+            "#BandaEjemploCinco",
+            "#BandaEjemploSeis",
+            "#BandaEjemploSiete",
+            "#indie",
+            "#music",
+            "#fyp"
+          ],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        }
+      },
+      "imagenes": [
+        "demo/aah_collage.jpg",
+        "demo/aah_episodio_abajo.jpg",
+        "demo/aah_episodio_arriba.jpg"
+      ],
+      "imagen_principal": "demo/aah_collage.jpg",
+      "programado_para": null,
+      "notas": "",
+      "creado": "2026-12-15T07:00:00Z",
+      "actualizado": "2026-12-15T07:00:00Z",
+      "historial": [
+        {
+          "fecha": "2026-12-15T07:00:00Z",
+          "evento": "Generado automáticamente desde el RSS"
+        }
+      ]
+    },
+    {
+      "id": "viral-demo-1",
+      "tipo": "viral",
+      "estado": "programado",
+      "titulo": "20 años de un disco de ejemplo",
+      "episodio": null,
+      "imagenes": [
+        "demo/aah_episodio_abajo.jpg"
+      ],
+      "imagen_principal": "demo/aah_episodio_abajo.jpg",
+      "programado_para": "2026-12-19T18:00:00Z",
+      "notas": "Ejemplo: aniversario de un disco. Sustituir por datos reales.",
+      "creado": "2026-12-16T18:00:00Z",
+      "actualizado": "2026-12-16T18:00:00Z",
+      "historial": [
+        {
+          "fecha": "2026-12-16T18:00:00Z",
+          "evento": "Idea creada en el panel"
+        },
+        {
+          "fecha": "2026-12-17T09:00:00Z",
+          "evento": "Programado para vie, 19 dic, 19:00"
+        }
+      ],
+      "redes": {
+        "x": {
+          "activa": true,
+          "copy": "Hace 20 años salió un disco que nos cambió las madrugadas. ¿Lo recuerdas? 🎧",
+          "hashtags": [
+            "#indie",
+            "#AAltasHoras"
+          ],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        },
+        "instagram": {
+          "activa": true,
+          "copy": "Hace 20 años salió un disco que nos cambió las madrugadas.\n\nCuéntanos en comentarios cuál es tu canción favorita.",
+          "hashtags": [
+            "#indie",
+            "#indiespanish",
+            "#AAltasHoras"
+          ],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        },
+        "tiktok": {
+          "activa": false,
+          "copy": "",
+          "hashtags": [],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "viral-demo-2",
+      "tipo": "viral",
+      "estado": "error",
+      "titulo": "Top 5 canciones para empezar el invierno",
+      "episodio": null,
+      "imagenes": [
+        "demo/aah_collage.jpg"
+      ],
+      "imagen_principal": "demo/aah_collage.jpg",
+      "programado_para": null,
+      "notas": "",
+      "creado": "2026-12-16T18:00:00Z",
+      "actualizado": "2026-12-16T18:00:00Z",
+      "historial": [
+        {
+          "fecha": "2026-12-16T18:00:00Z",
+          "evento": "Idea creada en el panel"
+        }
+      ],
+      "redes": {
+        "x": {
+          "activa": true,
+          "copy": "Cinco canciones indie para empezar el invierno. Hilo 🧵",
+          "hashtags": [
+            "#indie"
+          ],
+          "estado": "publicado",
+          "publicado_en": "2026-12-17T19:00:00Z",
+          "url": null,
+          "error": null
+        },
+        "instagram": {
+          "activa": true,
+          "copy": "Cinco canciones indie para empezar el invierno ❄️ Guarda el post.",
+          "hashtags": [
+            "#indie",
+            "#playlist"
+          ],
+          "estado": "error",
+          "publicado_en": null,
+          "url": null,
+          "error": "Instagram: el token de Meta ha caducado (ejemplo)"
+        },
+        "tiktok": {
+          "activa": false,
+          "copy": "",
+          "hashtags": [],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "idea-demo-1",
+      "tipo": "idea",
+      "estado": "idea",
+      "titulo": "Directo en OMC Radio: detrás de las cámaras",
+      "episodio": null,
+      "imagenes": [],
+      "imagen_principal": null,
+      "programado_para": null,
+      "notas": "Grabar un vídeo vertical corto durante la próxima grabación del programa.",
+      "creado": "2026-12-16T18:00:00Z",
+      "actualizado": "2026-12-16T18:00:00Z",
+      "historial": [
+        {
+          "fecha": "2026-12-16T18:00:00Z",
+          "evento": "Idea creada en el panel"
+        }
+      ],
+      "redes": {
+        "x": {
+          "activa": true,
+          "copy": "",
+          "hashtags": [],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        },
+        "instagram": {
+          "activa": true,
+          "copy": "",
+          "hashtags": [],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        },
+        "tiktok": {
+          "activa": true,
+          "copy": "",
+          "hashtags": [],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "idea-demo-2",
+      "tipo": "idea",
+      "estado": "idea",
+      "titulo": "Recomendación de la semana: banda emergente de Madrid",
+      "episodio": null,
+      "imagenes": [],
+      "imagen_principal": null,
+      "programado_para": null,
+      "notas": "Formato fijo los jueves: una banda, una canción, por qué nos gusta.",
+      "creado": "2026-12-16T18:00:00Z",
+      "actualizado": "2026-12-16T18:00:00Z",
+      "historial": [
+        {
+          "fecha": "2026-12-16T18:00:00Z",
+          "evento": "Idea creada en el panel"
+        }
+      ],
+      "redes": {
+        "x": {
+          "activa": true,
+          "copy": "",
+          "hashtags": [],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        },
+        "instagram": {
+          "activa": true,
+          "copy": "Esta semana os recomendamos…",
+          "hashtags": [
+            "#indiemadrid"
+          ],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        },
+        "tiktok": {
+          "activa": true,
+          "copy": "",
+          "hashtags": [],
+          "estado": "pendiente",
+          "publicado_en": null,
+          "url": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ep-demo-anterior",
+      "tipo": "episodio",
+      "estado": "publicado",
+      "titulo": "Episodio de ejemplo 15x11",
+      "episodio": {
+        "guid": "guid-demo-11",
+        "titulo": "Episodio de ejemplo 15x11",
+        "bandas": [
+          "Banda Ejemplo Uno",
+          "Banda Ejemplo Dos",
+          "Banda Ejemplo Tres",
+          "Banda Ejemplo Cuatro",
+          "Banda Ejemplo Cinco",
+          "Banda Ejemplo Seis",
+          "Banda Ejemplo Siete"
+        ],
+        "enlace": "",
+        "fecha": "2026-12-07T22:00:00"
+      },
+      "redes": {
+        "x": {
+          "activa": true,
+          "copy": "🕐 Episodio de ejemplo 15x11\n\nNuevo episodio listo para escuchar 🎧\nhttps://t.co/6JkMQXIgit",
+          "hashtags": [
+            "#indie",
+            "#podcast",
+            "#musica",
+            "#AAltasHoras",
+            "#LosBenditosTarados",
+            "#BandaEjemploUno",
+            "#BandaEjemploDos",
+            "#BandaEjemploTres",
+            "#BandaEjemploCuatro",
+            "#BandaEjemploCinco",
+            "#BandaEjemploSeis",
+            "#BandaEjemploSiete"
+          ],
+          "estado": "publicado",
+          "publicado_en": "2026-12-08T10:05:00Z",
+          "url": null,
+          "error": null
+        },
+        "instagram": {
+          "activa": true,
+          "copy": "Nuevo episodio: Episodio de ejemplo 15x11\n\nNuevo episodio listo para escuchar 🎧 Enlace en bio.",
+          "hashtags": [
+            "#indie",
+            "#podcast",
+            "#musica",
+            "#AAltasHoras",
+            "#LosBenditosTarados",
+            "#BandaEjemploUno",
+            "#BandaEjemploDos",
+            "#BandaEjemploTres",
+            "#BandaEjemploCuatro",
+            "#BandaEjemploCinco",
+            "#BandaEjemploSeis",
+            "#BandaEjemploSiete",
+            "#indiespanish",
+            "#nuevomusic",
+            "#goodmusic"
+          ],
+          "estado": "publicado",
+          "publicado_en": "2026-12-08T10:05:00Z",
+          "url": null,
+          "error": null
+        },
+        "tiktok": {
+          "activa": true,
+          "copy": "🕐 Episodio de ejemplo 15x11\n\nNuevo episodio listo para escuchar 🎧 Enlace en bio.",
+          "hashtags": [
+            "#indie",
+            "#podcast",
+            "#musica",
+            "#AAltasHoras",
+            "#LosBenditosTarados",
+            "#BandaEjemploUno",
+            "#BandaEjemploDos",
+            "#BandaEjemploTres",
+            "#BandaEjemploCuatro",
+            "#BandaEjemploCinco",
+            "#BandaEjemploSeis",
+            "#BandaEjemploSiete",
+            "#indie",
+            "#music",
+            "#fyp"
+          ],
+          "estado": "publicado",
+          "publicado_en": "2026-12-08T10:05:00Z",
+          "url": null,
+          "error": null
+        }
+      },
+      "imagenes": [
+        "demo/aah_episodio_arriba.jpg"
+      ],
+      "imagen_principal": "demo/aah_episodio_arriba.jpg",
+      "programado_para": null,
+      "notas": "",
+      "creado": "2026-12-08T07:00:00Z",
+      "actualizado": "2026-12-08T10:05:00Z",
+      "historial": [
+        {
+          "fecha": "2026-12-08T07:00:00Z",
+          "evento": "Generado automáticamente desde el RSS"
+        },
+        {
+          "fecha": "2026-12-08T09:40:00Z",
+          "evento": "Aprobado"
+        },
+        {
+          "fecha": "2026-12-08T10:05:00Z",
+          "evento": "Publicado en x"
+        },
+        {
+          "fecha": "2026-12-08T10:05:00Z",
+          "evento": "Publicado en instagram"
+        },
+        {
+          "fecha": "2026-12-08T10:05:00Z",
+          "evento": "Publicado en tiktok"
+        }
+      ]
+    }
+  ]
+}

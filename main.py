@@ -22,6 +22,7 @@ from src.image_gen import generar_imagen
 from src.image_collage import generar_collage, generar_collage_con_imagenes
 from src.copy_gen import generar_copy_y_hashtags
 from src.estado_borrador import guardar_borrador
+from src import panel_datos
 from src.telegram_send import enviar_borrador, enviar_sin_bandas
 
 
@@ -85,6 +86,22 @@ def main() -> int:
         imagen_path=str(imagen_principal),
         imagenes_extra=[str(p) for p in imagenes[1:]],
     )
+
+    # Añadir el borrador al panel de contenidos (docs/panel). Si falla, sigue el flujo de Telegram.
+    if os.getenv("PANEL_DESACTIVADO", "").lower() not in ("1", "true", "si", "sí"):
+        try:
+            item_id = panel_datos.registrar_episodio(
+                guid=ep.guid,
+                titulo=ep.titulo,
+                bandas=ep.bandas,
+                copies=copies,
+                imagenes=[str(p) for p in imagenes],
+                enlace=ep.enlace,
+                fecha=ep.fecha.isoformat(),
+            )
+            print(f"Borrador añadido al panel: {item_id}")
+        except Exception as e:
+            print(f"No se pudo añadir el borrador al panel: {e}")
 
     # Enviar a Telegram para revisión
     ok = enviar_borrador(
