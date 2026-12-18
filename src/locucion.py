@@ -26,16 +26,22 @@ Palabra = Dict[str, object]  # {"text": str, "start": float, "end": float}
 def guion_locucion(titulo_episodio: str, bandas: Sequence[str], num_episodio: str = "") -> str:
     """Texto que lee la voz: saludo, las bandas una a una y la llamada a la bio."""
     nombres = [b.strip().rstrip(".") for b in bandas if b and b.strip()][:7]
-    if len(nombres) > 1:
-        lista = ". ".join(nombres[:-1]) + f". Y {nombres[-1]}."
-    else:
-        lista = f"{nombres[0]}." if nombres else ""
+    # Una frase corta por banda, con el nombre al final: el vídeo corta justo tras
+    # el nombre y mete la canción, así cada corte cae en una pausa natural.
+    entradas = ["Abrimos con", "Seguimos con", "Ojo a", "Suena", "Llega", "No falta"]
+    frases = []
+    for i, nombre in enumerate(nombres):
+        if i == len(nombres) - 1 and len(nombres) > 1:
+            frases.append(f"Y cerramos con {nombre}.")
+        else:
+            frases.append(f"{entradas[i % len(entradas)]} {nombre}.")
+    lista = " ".join(frases)
     episodio = ""
     if num_episodio and "x" in num_episodio:
         temporada, numero = num_episodio.split("x", 1)
         episodio = f" Episodio {temporada} por {numero}, ya disponible."
     tag = "[excited] " if ELEVENLABS_MODEL.startswith(("eleven_v3", "eleven_v4")) else ""
-    return f"{tag}¡Buenas noches, gente! Esta semana en A Altas Horas suenan... {lista}{episodio} ¡Escúchalo en el enlace de la bio!"
+    return f"{tag}¡Buenas noches, gente! Esto es lo que suena esta semana en A Altas Horas. {lista}{episodio} ¡Escúchalo en el enlace de la bio!"
 
 
 def generar_locucion(texto: str, destino: Path) -> Tuple[Path, List[Palabra]]:

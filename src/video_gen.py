@@ -199,7 +199,8 @@ def _dibujar_bobinas(capa: Image.Image, avance: float, angulo: float) -> None:
 
 # --- Audio: locución + fragmentos de canciones ---
 SR = 44100
-FRAGMENTO = 2.6       # segundos de canción tras nombrar cada banda
+FRAGMENTO = 3.0       # segundos de canción sola tras nombrar cada banda
+FUNDIDO = 0.45        # solape entre una canción y la siguiente
 VOL_FONDO = 0.22      # canción por debajo de la voz
 VOL_FRAGMENTO = 0.85  # canción sola
 INICIO_PREESCUCHA = 8.0  # segundo de la preescucha desde el que se toma el fragmento
@@ -227,7 +228,7 @@ def _elegir_fragmento(audio, largo: float = 8.0):
     dur = len(audio) / SR
     if dur < 60:
         ini = int(INICIO_PREESCUCHA * SR) if dur > INICIO_PREESCUCHA * 1.5 else 0
-        return audio[ini:]
+        return _a_golpe(audio[ini:])
     mono = np.abs(audio).mean(axis=1)
     paso = SR // 2
     n = len(mono) // paso
@@ -236,7 +237,21 @@ def _elegir_fragmento(audio, largo: float = 8.0):
     suma = np.convolve(energia, np.ones(ventana), "valid")
     lo, hi = int(n * 0.25), max(int(n * 0.25) + 1, min(len(suma), int(n * 0.75)))
     mejor = lo + int(np.argmax(suma[lo:hi]))
-    return audio[mejor * paso:]
+    return _a_golpe(audio[mejor * paso:])
+
+
+def _a_golpe(audio, margen: float = 1.5):
+    """Adelanta el inicio al golpe más fuerte del primer segundo y medio, para no entrar a mitad de compás."""
+    import numpy as np
+
+    trozo = np.abs(audio[: int(margen * SR)]).mean(axis=1)
+    ventana = SR // 50  # 20 ms
+    n = len(trozo) // ventana
+    if n < 3:
+        return audio
+    rms = np.sqrt((trozo[: n * ventana].reshape(n, ventana) ** 2).mean(axis=1))
+    golpe = int(np.argmax(np.diff(rms))) + 1
+    return audio[max(0, golpe * ventana - SR // 100):]
 
 
 def _envolvente(n: int, sube: float, baja: float):
@@ -253,8 +268,10 @@ def _envolvente(n: int, sube: float, baja: float):
 
 def _plan_con_locucion(voz, palabras, pistas, fragmentos):
     """
-    Reordena la locución intercalando un fragmento de cada canción justo después
-    de nombrar su banda. Devuelve (audio_mezcla, pista_voz, tiempos).
+    Monta la pista de audio como un programa de radio: la voz presenta cada banda
+    («Abrimos con Temples») con su canción ya sonando por debajo; al acabar la
+    frase la canción sube, y la siguiente entra encadenada con un fundido.
+    Devuelve (audio_mezcla, pista_solo_voz, tiempos).
     tiempos = {"pistas": [(inicio, fin), ...], "outro": t, "total": t}
     """
     import numpy as np
@@ -263,85 +280,102 @@ def _plan_con_locucion(voz, palabras, pistas, fragmentos):
 
     marcas = localizar_bandas(palabras, [b for b, _ in pistas])
     dur_voz = len(voz) / SR
-    # Trozos de voz: intro, uno por banda (hasta el final de su nombre) y cierre
-    cortes = [0.0]
-    for m in marcas:
-        if m:
-            cortes.append(min(dur_voz, m[1] + 0.08))
     validos = [i for i, m in enumerate(marcas) if m]
-    primera = marcas[validos[0]][0] - 0.05 if validos else dur_voz
-    trozos_voz = [(0.0, max(0.0, primera))]
-    prev = max(0.0, primera)
-    for i in validos:
-        fin = min(dur_voz, marcas[i][1] + 0.08)
-        trozos_voz.append((prev, fin))
-        prev = fin
-    trozos_voz.append((prev, dur_voz))
 
-    mezcla, solo_voz = [], []
-    t = 0.0
-    tiempos_pista = [None] * len(pistas)
+    # Trozos de voz: intro (hasta antes de la primera frase), una frase por banda
+    # (cortada justo tras su nombre) y el cierre.
+    def inicio_frase(i):
+        """Comienzo de la frase que nombra a la banda i: primera palabra tras el nombre anterior."""
+        ini_nombre = marcas[i][0]
+        previas = [p for p in palabras if float(p["end"]) <= ini_nombre]
+        k = len(previas)
+        # retrocede hasta 3 palabras ("Y cerramos con", "Abrimos con") sin pasar del nombre anterior
+        limite = marcas[validos[validos.index(i) - 1]][1] if validos.index(i) > 0 else 0.0
+        j = k
+        while j > 0 and k - j < 3 and float(palabras[j - 1]["start"]) >= limite and not str(palabras[j - 1]["text"]).endswith((".", "!", "?", "…")):
+            j -= 1
+        return float(palabras[j]["start"]) - 0.05 if j < len(palabras) else ini_nombre
 
-    def añadir(voz_seg, musica_seg=None, vol_musica=None):
-        nonlocal t
-        n = max(len(voz_seg), len(musica_seg) if musica_seg is not None else 0)
-        bloque = np.zeros((n, 2), dtype=np.float32)
-        vbloque = np.zeros((n, 2), dtype=np.float32)
-        bloque[: len(voz_seg)] += voz_seg
-        vbloque[: len(voz_seg)] += voz_seg
-        if musica_seg is not None:
-            bloque[: len(musica_seg)] += musica_seg * vol_musica[: len(musica_seg)]
-        mezcla.append(bloque)
-        solo_voz.append(vbloque)
-        t += n / SR
+    trozos = []
+    if validos:
+        cortes = [inicio_frase(i) for i in validos]
+        trozos.append((0.0, max(0.0, cortes[0])))
+        for n, i in enumerate(validos):
+            # tras el nombre, un respiro de 0.12 s sin pisar la frase siguiente
+            tope = cortes[n + 1] if n + 1 < len(cortes) else dur_voz
+            fin = min(dur_voz, marcas[i][1] + 0.12, max(marcas[i][1], tope))
+            trozos.append((cortes[n], fin))
+        trozos.append((trozos[-1][1], dur_voz))
+    else:
+        trozos = [(0.0, dur_voz)]
 
     def seg(a, b):
         return voz[int(a * SR): int(b * SR)]
 
-    add_intro = seg(*trozos_voz[0])
-    añadir(add_intro)
-    musica_pendiente = None
-    for k, i in enumerate(validos):
-        v = seg(*trozos_voz[k + 1])
-        inicio = t
-        nombre_dur = len(v) / SR
-        musica = None
-        if fragmentos and i < len(fragmentos) and fragmentos[i] is not None:
-            f = fragmentos[i]
-            largo = int((nombre_dur + FRAGMENTO) * SR)
-            musica = f[:largo]
-            if len(musica) < largo:
-                musica = np.pad(musica, ((0, largo - len(musica)), (0, 0)))
-            musica = musica * _envolvente(len(musica), 0.15, 0.35)
-            vol = np.full((len(musica), 1), VOL_FRAGMENTO, dtype=np.float32)
-            vol[: int(nombre_dur * SR)] = VOL_FONDO
-            añadir(v, musica, vol)
-            musica_pendiente = f
-        else:
-            añadir(np.pad(v, ((0, int(0.6 * SR)), (0, 0))))
-        tiempos_pista[i] = (inicio, t)
-    # Cierre: la voz final con la última canción de fondo, apagándose
-    outro = seg(*trozos_voz[-1])
+    eventos_voz, eventos_musica = [], []  # (inicio_s, señal) / (inicio_s, señal, ganancia)
+    t = 0.0
+    intro = seg(*trozos[0])
+    eventos_voz.append((0.0, intro))
+    t = len(intro) / SR + 0.15
+    tiempos_pista = [None] * len(pistas)
+    ultima = None
+    for n, i in enumerate(validos):
+        v = seg(*trozos[n + 1])
+        dv = len(v) / SR
+        eventos_voz.append((t, v))
+        es_ultima = n == len(validos) - 1
+        outro_len = (trozos[-1][1] - trozos[-1][0]) if es_ultima else 0.0
+        f = fragmentos[i] if fragmentos and i < len(fragmentos) else None
+        # la canción saliente ya está casi apagada cuando arranca la frase siguiente
+        dur_m = dv + FRAGMENTO + (outro_len + 1.0 if es_ultima else 0.15)
+        if f is not None:
+            largo = int(dur_m * SR)
+            m = f[:largo]
+            if len(m) < largo:
+                m = np.pad(m, ((0, largo - len(m)), (0, 0)))
+            g = np.full(largo, VOL_FRAGMENTO, dtype=np.float32)
+            rampa = int(0.25 * SR)
+            fin_voz = min(largo, int((dv + 0.08) * SR))  # sube cuando la voz ha terminado de verdad
+            g[:fin_voz] = VOL_FONDO
+            g[fin_voz: fin_voz + rampa] = np.linspace(VOL_FONDO, VOL_FRAGMENTO, len(g[fin_voz: fin_voz + rampa]))
+            if es_ultima:  # baja otra vez bajo la voz del cierre y se apaga
+                ini_out = int((dv + FRAGMENTO) * SR)
+                g[ini_out - rampa: ini_out] = np.linspace(VOL_FRAGMENTO, VOL_FONDO, rampa)
+                g[ini_out:] = VOL_FONDO
+                g *= _envolvente(largo, 0.12, 1.2)[:, 0]
+            else:
+                g *= _envolvente(largo, 0.12, FUNDIDO)[:, 0]
+            eventos_musica.append((t, m * g[:, None]))
+            ultima = f
+        siguiente = t + dv + (FRAGMENTO if f is not None else 0.5)
+        tiempos_pista[i] = (t, siguiente)
+        t = siguiente
     t_outro = t
-    cola = int(0.8 * SR)
-    v_out = np.pad(outro, ((0, cola), (0, 0)))
-    if musica_pendiente is not None:
-        ini = int(FRAGMENTO * SR)
-        fondo = musica_pendiente[ini: ini + len(v_out)]
-        fondo = np.pad(fondo, ((0, len(v_out) - len(fondo)), (0, 0))) * _envolvente(len(v_out), 0.1, 1.5)
-        añadir(v_out, fondo, np.full((len(v_out), 1), VOL_FONDO, dtype=np.float32))
-    else:
-        añadir(v_out)
-    audio = np.concatenate(mezcla)
-    pico = float(np.abs(audio).max()) or 1.0
+    outro = seg(*trozos[-1]) if validos else np.zeros((0, 2), dtype=np.float32)
+    if validos:
+        eventos_voz.append((t, outro))
+        t += len(outro) / SR + 0.9
+
+    total = int(t * SR) + 1
+    mezcla = np.zeros((total, 2), dtype=np.float32)
+    solo_voz = np.zeros((total, 2), dtype=np.float32)
+    for ini, señal in eventos_musica:
+        a = int(ini * SR)
+        b = min(total, a + len(señal))
+        mezcla[a:b] += señal[: b - a]
+    for ini, señal in eventos_voz:
+        a = int(ini * SR)
+        b = min(total, a + len(señal))
+        mezcla[a:b] += señal[: b - a]
+        solo_voz[a:b] += señal[: b - a]
+    pico = float(np.abs(mezcla).max()) or 1.0
     if pico > 0.98:
-        audio = audio * (0.98 / pico)
-    # Pistas que la voz no nombró: se reparten en el hueco más cercano
+        mezcla *= 0.98 / pico
     for i, tp in enumerate(tiempos_pista):
         if tp is None:
-            prev_fin = max([x[1] for x in tiempos_pista[:i] if x] or [len(add_intro) / SR])
+            prev_fin = max([x[1] for x in tiempos_pista[:i] if x] or [len(intro) / SR])
             tiempos_pista[i] = (prev_fin, prev_fin)
-    return audio, np.concatenate(solo_voz), {"pistas": tiempos_pista, "outro": t_outro, "total": t}
+    return mezcla, solo_voz, {"pistas": tiempos_pista, "outro": t_outro, "total": total / SR}
 
 
 def _cargar_avatar(nombre: str, diametro: int):
