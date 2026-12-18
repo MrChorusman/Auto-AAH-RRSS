@@ -96,7 +96,7 @@ def main() -> int:
     )
     if ok:
         marcar_episodio_procesado(ep.guid, str(ARCHIVO_ESTADO))
-        print("Borrador enviado a Telegram. Revisa y usa /publicar_x en el bot para publicar en X.")
+        print("Borrador enviado a Telegram. Revisa y usa /publicar_x, /publicar_instagram o /publicar_tiktok en el bot.")
     else:
         print("Borrador generado en generado/ pero no se pudo enviar a Telegram (revisa TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID).")
     return 0
