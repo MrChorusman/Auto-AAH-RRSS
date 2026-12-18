@@ -45,3 +45,11 @@ canciones a una carpeta con el número del episodio, tal y como sale en el títu
 
 Si ejecutas `main.py` en tu ordenador, basta con dejar las canciones en `canciones/<episodio>/`
 dentro de esta carpeta, o poner otra ruta en `CANCIONES_DIR` en el `.env`.
+
+## Formato que entiende el automatismo
+
+- Carpeta por episodio con el número en el nombre: `15x08/` o `AAH - 15x08/`.
+- Archivos con el formato del programa: `01a..Lvpo 2 T - CQ Wrestling - Pacifico.mp3`
+  (orden, presentador, `Banda - Canción`). También vale `Banda - Canción.mp3`.
+- Si la carpeta existe, su orden manda en el tracklist del vídeo (hasta 7 canciones).
+- Un archivo con `INTRO` o `sintonía` en el nombre se usa como sintonía al arrancar el vídeo.

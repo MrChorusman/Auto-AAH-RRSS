@@ -23,9 +23,16 @@ from config import ELEVENLABS_API_KEY, ELEVENLABS_MODEL, ELEVENLABS_VOICE_ID
 Palabra = Dict[str, object]  # {"text": str, "start": float, "end": float}
 
 
+def nombre_hablado(banda: str) -> str:
+    """Cómo se dice la banda: sin colaboraciones («BOKKA ft. SMOLIK» -> «Bokka») y sin mayúsculas que se deletreen."""
+    b = re.split(r"\s+(?:ft\.?|feat\.?|featuring|with|con)\s+", banda.strip(), maxsplit=1, flags=re.IGNORECASE)[0]
+    b = b.strip().rstrip(".")
+    return " ".join(w.capitalize() if len(w) > 3 and w.isupper() else w for w in b.split())
+
+
 def guion_locucion(titulo_episodio: str, bandas: Sequence[str], num_episodio: str = "") -> str:
     """Texto que lee la voz: saludo, las bandas una a una y la llamada a la bio."""
-    nombres = [b.strip().rstrip(".") for b in bandas if b and b.strip()][:7]
+    nombres = [nombre_hablado(b) for b in bandas if b and b.strip()][:7]
     # Una frase corta por banda, con el nombre al final: el vídeo corta justo tras
     # el nombre y mete la canción, así cada corte cae en una pausa natural.
     entradas = ["Abrimos con", "Seguimos con", "Ojo a", "Suena", "Llega", "No falta"]
@@ -39,6 +46,7 @@ def guion_locucion(titulo_episodio: str, bandas: Sequence[str], num_episodio: st
     episodio = ""
     if num_episodio and "x" in num_episodio:
         temporada, numero = num_episodio.split("x", 1)
+        temporada, numero = temporada.lstrip("0") or "0", numero.lstrip("0") or "0"
         episodio = f" Episodio {temporada} por {numero}, ya disponible."
     tag = "[excited] " if ELEVENLABS_MODEL.startswith(("eleven_v3", "eleven_v4")) else ""
     return f"{tag}¡Buenas noches, gente! Esto es lo que suena esta semana en A Altas Horas. {lista}{episodio} ¡Escúchalo en el enlace de la bio!"
@@ -103,7 +111,7 @@ def localizar_bandas(palabras: Sequence[Palabra], bandas: Sequence[str]) -> List
     pos = 0
     res: List[Optional[Tuple[float, float]]] = []
     for banda in bandas:
-        objetivo = _norm(banda)
+        objetivo = _norm(nombre_hablado(banda))
         encontrado = None
         for i in range(pos, len(tokens)):
             acumulado = ""

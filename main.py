@@ -23,7 +23,7 @@ from src.image_collage import generar_collage, generar_collage_con_imagenes
 from src.video_gen import generar_video_vertical, separar_titulo
 from src.locucion import generar_locucion, guion_locucion
 from src.musica import descargar_preescucha
-from src.canciones import buscar_canciones
+from src.canciones import buscar_canciones, buscar_sintonia, leer_carpeta
 from src.copy_gen import generar_copy_y_hashtags
 from src.estado_borrador import guardar_borrador
 from src.telegram_send import enviar_borrador, enviar_sin_bandas
@@ -81,15 +81,20 @@ def main() -> int:
     video_path = None
     try:
         pistas = (ep.bandas_y_canciones or [(b, "") for b in ep.bandas])[:7]
-        locucion, fragmentos = None, None
+        locucion, fragmentos, sintonia = None, None, None
+        num, _ = separar_titulo(ep.titulo)
+        # Si subisteis la carpeta del episodio (repositorio AAH-canciones), manda su orden
+        carpeta = leer_carpeta(num) if num else []
+        if carpeta:
+            pistas = [(c["banda"], c["cancion"]) for c in carpeta][:7]
         if ELEVENLABS_API_KEY:
             # Voz que nombra las bandas + un fragmento de cada canción (licencia OK para redes)
             try:
-                num, _ = separar_titulo(ep.titulo)
                 guion = guion_locucion(ep.titulo, [b for b, _ in pistas], num)
                 locucion = generar_locucion(guion, OUTPUT_DIR / "aah_locucion.mp3")
                 # Primero las canciones que subís a canciones/<episodio>/; si falta alguna, iTunes
                 fragmentos = buscar_canciones(pistas, num)
+                sintonia = buscar_sintonia(num)
                 for i, (b, c) in enumerate(pistas):
                     if fragmentos[i] is None and c:
                         fragmentos[i] = descargar_preescucha(b, c, OUTPUT_DIR / f"aah_fragmento_{i}.m4a")
@@ -97,7 +102,8 @@ def main() -> int:
                 print(f"Sin locución (se hace el vídeo corto sin voz): {e}")
                 locucion, fragmentos = None, None
         video_path = generar_video_vertical(
-            pistas, ep.titulo, OUTPUT_DIR, prefijo="aah", locucion=locucion, fragmentos=fragmentos
+            pistas, ep.titulo, OUTPUT_DIR, prefijo="aah", locucion=locucion, fragmentos=fragmentos,
+            sintonia=sintonia,
         )
     except Exception as e:
         print(f"No se pudo generar el vídeo vertical: {e}")

@@ -31,15 +31,83 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
+def carpeta_episodio(num_episodio: str = "", base: Optional[Path] = None) -> Optional[Path]:
+    """Carpeta del episodio: canciones/15x08, canciones/AAH - 15x08… (vale cualquier nombre que lleve el número)."""
+    base = Path(base or CANCIONES_DIR)
+    if not base.is_dir():
+        return None
+    if num_episodio:
+        if (base / num_episodio).is_dir():
+            return base / num_episodio
+        patron = re.compile(r"(?<![0-9])" + re.escape(num_episodio.lower()) + r"(?![0-9])")
+        for d in sorted(base.iterdir()):
+            if d.is_dir() and patron.search(d.name.lower()):
+                return d
+    return base
+
+
+def _audios(carpeta: Path) -> List[Path]:
+    return [p for p in sorted(carpeta.iterdir()) if p.is_file() and p.suffix.lower() in EXTENSIONES]
+
+
+def _es_sintonia(p: Path) -> bool:
+    n = _norm(p.stem)
+    return "intro" in n or "sintonia" in n
+
+
+# "02b..Dani 2 T - BOKKA - Neverland.mp3"  ->  orden, presentador, banda, canción
+_PATRON = re.compile(
+    r"^\s*(?P<orden>\d+)\w*\.+\s*(?P<quien>.+?)\s+(?:\d+|bonus)\s*t\s+-\s+(?P<banda>.+?)\s+-\s+(?P<cancion>.+?)\s*$",
+    re.IGNORECASE,
+)
+
+
+def leer_carpeta(num_episodio: str = "", base: Optional[Path] = None) -> List[dict]:
+    """
+    Lee la carpeta del episodio con el formato del programa:
+    «NN..Presentador N T - Banda - Canción.mp3» (o simplemente «Banda - Canción.mp3»).
+    Devuelve [{"banda", "cancion", "presentador", "archivo"}] en orden; la sintonía no cuenta.
+    """
+    carpeta = carpeta_episodio(num_episodio, base)
+    if carpeta is None:
+        return []
+    res = []
+    for a in _audios(carpeta):
+        if _es_sintonia(a):
+            continue
+        nombre = unicodedata.normalize("NFC", a.stem)
+        m = _PATRON.match(nombre)
+        if m:
+            banda, cancion, quien = m["banda"], m["cancion"], m["quien"].strip()
+        elif " - " in nombre:
+            banda, cancion, quien = *nombre.split(" - ", 1), ""
+        else:
+            continue
+        banda = re.sub(r"\s+", " ", banda).strip()
+        res.append({"banda": banda, "cancion": cancion.strip(), "presentador": quien, "archivo": a})
+    return res
+
+
+def buscar_sintonia(num_episodio: str = "", base: Optional[Path] = None) -> Optional[Path]:
+    """La sintonía del programa (un archivo con «INTRO» o «sintonía» en el nombre), si está."""
+    carpeta = carpeta_episodio(num_episodio, base)
+    if carpeta is None:
+        return None
+    for d in (carpeta, Path(base or CANCIONES_DIR)):
+        for a in _audios(d) if d.is_dir() else []:
+            if _es_sintonia(a):
+                return a
+    return None
+
+
 def buscar_canciones(
     pistas: Sequence[Tuple[str, str]], num_episodio: str = "", base: Optional[Path] = None
 ) -> List[Optional[Path]]:
     """Devuelve, para cada (banda, canción), el archivo de audio que le corresponde o None."""
-    base = Path(base or CANCIONES_DIR)
-    carpeta = base / num_episodio if num_episodio and (base / num_episodio).is_dir() else base
-    if not carpeta.is_dir():
+    carpeta = carpeta_episodio(num_episodio, base)
+    if carpeta is None:
         return [None] * len(pistas)
-    archivos = [p for p in sorted(carpeta.iterdir()) if p.suffix.lower() in EXTENSIONES]
+    archivos = [p for p in _audios(carpeta) if not _es_sintonia(p)]
     usados = set()
     res: List[Optional[Path]] = []
     for banda, cancion in pistas:

@@ -200,6 +200,7 @@ def _dibujar_bobinas(capa: Image.Image, avance: float, angulo: float) -> None:
 # --- Audio: locución + fragmentos de canciones ---
 SR = 44100
 FRAGMENTO = 3.0       # segundos de canción sola tras nombrar cada banda
+SINTONIA_SOLA = 1.5   # segundos de sintonía sola antes de que hable el avatar
 FUNDIDO = 0.45        # solape entre una canción y la siguiente
 VOL_FONDO = 0.22      # canción por debajo de la voz
 VOL_FRAGMENTO = 0.85  # canción sola
@@ -266,7 +267,30 @@ def _envolvente(n: int, sube: float, baja: float):
     return env[:, None]
 
 
-def _plan_con_locucion(voz, palabras, pistas, fragmentos):
+NIVEL_VOZ = -16.0     # dBFS (RMS de las partes con voz)
+NIVEL_MUSICA = -15.0  # dBFS (RMS de cada fragmento a volumen pleno)
+
+
+def _a_volumen(x, objetivo_db):
+    """Escala la señal para que su RMS (sin contar silencios) quede en objetivo_db."""
+    import numpy as np
+
+    if x is None or not len(x):
+        return x
+    mono = np.abs(x).mean(axis=1)
+    bloque = 2205  # 50 ms
+    n = len(mono) // bloque
+    if n == 0:
+        return x
+    rms = np.sqrt((mono[: n * bloque].reshape(n, bloque) ** 2).mean(axis=1))
+    activos = rms[rms > rms.max() * 0.1]
+    if not len(activos):
+        return x
+    actual = 20 * np.log10(np.sqrt((activos ** 2).mean()) + 1e-12)
+    return (x * 10 ** ((objetivo_db - actual) / 20)).astype(np.float32)
+
+
+def _plan_con_locucion(voz, palabras, pistas, fragmentos, sintonia=None):
     """
     Monta la pista de audio como un programa de radio: la voz presenta cada banda
     («Abrimos con Temples») con su canción ya sonando por debajo; al acabar la
@@ -277,6 +301,13 @@ def _plan_con_locucion(voz, palabras, pistas, fragmentos):
     import numpy as np
 
     from src.locucion import localizar_bandas
+
+    # Iguala volúmenes: las canciones masterizadas suenan mucho más fuerte que la voz
+    voz = _a_volumen(voz, NIVEL_VOZ)
+    if fragmentos:
+        fragmentos = [_a_volumen(f, NIVEL_MUSICA) if f is not None else None for f in fragmentos]
+    if sintonia is not None:
+        sintonia = _a_volumen(sintonia, NIVEL_MUSICA)
 
     marcas = localizar_bandas(palabras, [b for b, _ in pistas])
     dur_voz = len(voz) / SR
@@ -315,8 +346,25 @@ def _plan_con_locucion(voz, palabras, pistas, fragmentos):
     eventos_voz, eventos_musica = [], []  # (inicio_s, señal) / (inicio_s, señal, ganancia)
     t = 0.0
     intro = seg(*trozos[0])
-    eventos_voz.append((0.0, intro))
-    t = len(intro) / SR + 0.15
+    # Sintonía: suena sola un momento, baja bajo la intro y se apaga al entrar la primera canción
+    entrada = 0.0
+    if sintonia is not None and len(sintonia):
+        entrada = SINTONIA_SOLA
+        sonido = np.abs(sintonia).max(axis=1)
+        ini = int(np.argmax(sonido > 0.02)) if (sonido > 0.02).any() else 0
+        dur_s = entrada + len(intro) / SR + 0.15 + 0.5
+        largo = int(dur_s * SR)
+        m = sintonia[ini: ini + largo]
+        if len(m) < largo:
+            m = np.pad(m, ((0, largo - len(m)), (0, 0)))
+        g = np.full(largo, VOL_FRAGMENTO, dtype=np.float32)
+        a, b = int((entrada - 0.25) * SR), int(entrada * SR)
+        g[a:b] = np.linspace(VOL_FRAGMENTO, VOL_FONDO, b - a)
+        g[b:] = VOL_FONDO
+        g *= _envolvente(largo, 0.02, 0.6)[:, 0]
+        eventos_musica.append((0.0, m * g[:, None]))
+    eventos_voz.append((entrada, intro))
+    t = entrada + len(intro) / SR + 0.15
     tiempos_pista = [None] * len(pistas)
     ultima = None
     for n, i in enumerate(validos):
@@ -415,6 +463,7 @@ def generar_video_vertical(
     locucion: Optional[Tuple[Path, list]] = None,
     fragmentos: Optional[Sequence[Optional[Path]]] = None,
     avatar: Optional[str] = "ibanez",
+    sintonia: Optional[Path] = None,
 ) -> Path:
     """
     Crea el MP4 vertical "cinta de casete" con el tracklist del episodio.
@@ -453,7 +502,13 @@ def generar_video_vertical(
                     frags.append(_elegir_fragmento(a) if a is not None else None)
                 except Exception:
                     frags.append(None)
-        audio, solo_voz, tiempos = _plan_con_locucion(voz, locucion[1], pistas, frags)
+        sint = None
+        if sintonia:
+            try:
+                sint = _leer_audio(Path(sintonia))
+            except Exception:
+                sint = None
+        audio, solo_voz, tiempos = _plan_con_locucion(voz, locucion[1], pistas, frags, sint)
         duracion = tiempos["total"]
         mezcla_wav = output_dir / f"{prefijo}_video_audio.wav"
         import wave
