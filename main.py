@@ -20,6 +20,7 @@ from src.rss import (
 )
 from src.image_gen import generar_imagen
 from src.image_collage import generar_collage, generar_collage_con_imagenes
+from src.video_gen import generar_video_vertical
 from src.copy_gen import generar_copy_y_hashtags
 from src.estado_borrador import guardar_borrador
 from src.telegram_send import enviar_borrador, enviar_sin_bandas
@@ -73,6 +74,13 @@ def main() -> int:
     imagenes.extend(variantes_logo)
     imagen_principal = imagenes[0]
 
+    # Vídeo vertical 9:16 para TikTok y Reels (a partir del collage, o de la imagen principal si no hay)
+    video_path = None
+    try:
+        video_path = generar_video_vertical(imagen_principal, ep.titulo, OUTPUT_DIR, prefijo="aah")
+    except Exception as e:
+        print(f"No se pudo generar el vídeo vertical: {e}")
+
     # Copy y hashtags por red
     copies = generar_copy_y_hashtags(ep.titulo, ep.bandas, usar_ia=True)
 
@@ -84,6 +92,7 @@ def main() -> int:
         copies=copies,
         imagen_path=str(imagen_principal),
         imagenes_extra=[str(p) for p in imagenes[1:]],
+        video_path=str(video_path) if video_path else None,
     )
 
     # Enviar a Telegram para revisión
@@ -93,6 +102,7 @@ def main() -> int:
         bandas=ep.bandas,
         copies=copies,
         guid=ep.guid,
+        video_path=video_path,
     )
     if ok:
         marcar_episodio_procesado(ep.guid, str(ARCHIVO_ESTADO))

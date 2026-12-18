@@ -89,14 +89,18 @@ Si usas `launchd` en macOS, puedes crear un plist que ejecute `main.py` a esas h
 - **Imágenes** (post + variantes para story): en `generado/` (por ejemplo `aah_episodio_abajo.png`, `aah_episodio_arriba.png`).
 - **Textos y hashtags**: se envían en el mensaje de Telegram.
 - La sintonía del programa (*Blue Lining, white trenchcoat* – Mando Diao) puedes añadirla al subir la Story/Reel manualmente; el script no incluye audio por defecto para evitar temas de derechos.
-- Para **TikTok**: de momento se genera la imagen y el texto; puedes crear el vídeo con otra herramienta (p. ej. imagen + audio) y subirlo, o más adelante integrar la API de TikTok si la tienes.
+- **Vídeo vertical 9:16** (TikTok y Reels): `main.py` genera `generado/aah_video_vertical.mp4` (1080x1920, 8 s, H.264 + AAC) a partir del collage y el título del episodio, y lo envía por Telegram junto al borrador. Lleva una pista de audio en silencio para que añadas la sintonía o un sonido de la plataforma al subirlo.
+  - Generarlo a mano desde un collage: `python -m src.video_gen generado/aah_collage_imagenes.png "Título del episodio" [audio.mp3]`.
+  - Necesita ffmpeg: viene con `imageio-ffmpeg` (en `requirements.txt`); si no, usa el del sistema (`brew install ffmpeg`).
+  - De momento `/publicar_tiktok` y `/publicar_instagram` siguen publicando la imagen; el vídeo se sube a mano.
 
 ## Estructura
 
-- `main.py` – Flujo: RSS → bandas → imagen → copy → Telegram.
+- `main.py` – Flujo: RSS → bandas → imagen → vídeo 9:16 → copy → Telegram.
 - `config.py` – Variables de entorno.
 - `src/rss.py` – Lectura del feed y extracción de bandas.
 - `src/image_gen.py` – Variantes logo + título.
+- `src/video_gen.py` – Vídeo vertical 9:16 (TikTok/Reels) desde el collage y el título.
 - `src/copy_gen.py` – Textos y hashtags (plantilla + opcional Groq).
 - `src/telegram_send.py` – Envío del borrador por Telegram.
 - `src/twitter_post.py` – Publicación en X.

@@ -19,6 +19,7 @@ def guardar_borrador(
     copies: Dict[str, Dict[str, Any]],
     imagen_path: str,
     imagenes_extra: Optional[List[str]] = None,
+    video_path: Optional[str] = None,
 ) -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     data = {
@@ -28,6 +29,7 @@ def guardar_borrador(
         "copies": copies,
         "imagen_path": imagen_path,
         "imagenes_extra": imagenes_extra or [],
+        "video_path": video_path,
     }
     with open(BORRADOR_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
