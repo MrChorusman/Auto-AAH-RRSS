@@ -10,6 +10,24 @@ import requests
 from config import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 
 
+def _md(texto: str) -> str:
+    """Escapa el Markdown de Telegram (los @usuarios con _ rompen el mensaje)."""
+    for c in ("_", "*", "`", "["):
+        texto = texto.replace(c, "\\" + c)
+    return texto
+
+
+def _aviso_sin_cuenta(copies: Dict[str, Dict[str, Any]]) -> str:
+    lineas = []
+    for red, nombre in (("x", "X"), ("instagram", "Instagram"), ("tiktok", "TikTok")):
+        faltan = copies.get(red, {}).get("sin_cuenta") or []
+        if faltan:
+            lineas.append(f"{nombre}: {_md(', '.join(faltan))}")
+    if not lineas:
+        return ""
+    return "⚠️ *Sin @ (añádelas en cuentas\\_bandas.json):*\n" + "\n".join(lineas) + "\n\n"
+
+
 def enviar_borrador(
     imagen_path: Path,
     titulo: str,
@@ -24,12 +42,13 @@ def enviar_borrador(
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         return False
     base = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}"
-    caption_corta = f"📻 *Nuevo episodio listo para revisar*\n\n*{titulo}*\n\nBandas: {', '.join(bandas[:7]) if bandas else '—'}"
+    caption_corta = f"📻 *Nuevo episodio listo para revisar*\n\n*{_md(titulo)}*\n\nBandas: {_md(', '.join(bandas[:7])) if bandas else '—'}"
     texto_completo = (
-        f"*X:*\n{copies.get('x', {}).get('copy', '')}\n\n"
-        f"*Instagram:*\n{copies.get('instagram', {}).get('copy', '')}\n\n"
-        f"*TikTok:*\n{copies.get('tiktok', {}).get('copy', '')}\n\n"
-        f"Hashtags: {' '.join(copies.get('instagram', {}).get('hashtags', [])[:8])}\n\n"
+        f"*X:*\n{_md(copies.get('x', {}).get('copy', ''))}\n\n"
+        f"*Instagram:*\n{_md(copies.get('instagram', {}).get('copy', ''))}\n\n"
+        f"*TikTok:*\n{_md(copies.get('tiktok', {}).get('copy', ''))}\n\n"
+        f"Hashtags: {_md(' '.join(copies.get('instagram', {}).get('hashtags', [])[:8]))}\n\n"
+        f"{_aviso_sin_cuenta(copies)}"
         f"Guid: `{guid}`\n\n"
         "Usa el bot para aprobar o editar antes de publicar."
     )

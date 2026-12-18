@@ -86,6 +86,13 @@ O usando el script: `chmod +x ejecutar_revision.sh` y en crontab:
 
 Si usas `launchd` en macOS, puedes crear un plist que ejecute `main.py` a esas horas los lunes.
 
+## Bandas etiquetadas
+
+Los textos de cada red nombran las bandas del episodio y las etiquetan con su @ de esa red.
+Los usuarios se guardan en `cuentas_bandas.json` (nombre de la banda tal como sale en Ivoox -> usuario en
+`x`, `instagram` y `tiktok`, sin @). Si falta alguno, la banda se escribe sin etiquetar y el borrador de
+Telegram avisa de cuáles faltan.
+
 ## Instagram y TikTok
 
 Las dos APIs descargan la imagen desde una URL pública. El bot la convierte a JPEG (máx. 1080 px),
@@ -119,7 +126,8 @@ se comprueba el token y, si es de usuario y le quedan menos de 15 días, se renu
 - `config.py` – Variables de entorno.
 - `src/rss.py` – Lectura del feed y extracción de bandas.
 - `src/image_gen.py` – Variantes logo + título.
-- `src/copy_gen.py` – Textos y hashtags (plantilla + opcional Groq).
+- `src/copy_gen.py` – Textos y hashtags (plantilla + opcional Groq), con las bandas etiquetadas.
+- `cuentas_bandas.json` – Usuario de cada banda en X, Instagram y TikTok.
 - `src/telegram_send.py` – Envío del borrador por Telegram.
 - `src/twitter_post.py` – Publicación en X (devuelve el motivo del error).
 - `src/instagram_post.py`, `src/tiktok_post.py` – Publicación en Instagram y TikTok.

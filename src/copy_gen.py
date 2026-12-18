@@ -3,24 +3,78 @@
 Genera el texto (copy) y hashtags para cada red.
 Tono: cercano, irónico; "el indie que más nos gusta", "una hora de buena música", "Los benditos tarados".
 Siempre en español. Enlace en bio donde aplique.
+
+Cada copy nombra las bandas del episodio y las etiqueta con su @ en esa red, segun cuentas_bandas.json.
+Las bandas sin usuario conocido se escriben con su nombre, sin etiquetar.
 """
-import os
+import json
 import re
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import requests
 
-from config import GROQ_API_KEY, LINK_BIO, LINK_X
+from config import BASE_DIR, GROQ_API_KEY, LINK_BIO, LINK_X
+
+CUENTAS_FILE = BASE_DIR / "cuentas_bandas.json"
+LIMITES = {"x": 280, "instagram": 2200, "tiktok": 2200}
+
+
+def cargar_cuentas() -> Dict[str, Dict[str, str]]:
+    """{nombre_banda_en_minusculas: {"x": usuario, "instagram": usuario, "tiktok": usuario}}"""
+    try:
+        datos = json.loads(CUENTAS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k.strip().lower(): v for k, v in datos.items() if not k.startswith("_") and isinstance(v, dict)}
+
+
+def mencion(banda: str, red: str, cuentas: Optional[Dict[str, Dict[str, str]]] = None) -> str:
+    """'@usuario' si conocemos la cuenta de la banda en esa red; si no, el nombre tal cual."""
+    cuentas = cargar_cuentas() if cuentas is None else cuentas
+    usuario = (cuentas.get(banda.strip().lower()) or {}).get(red, "").strip().lstrip("@")
+    return f"@{usuario}" if usuario else banda
+
+
+def bandas_sin_cuenta(bandas: List[str], cuentas: Optional[Dict[str, Dict[str, str]]] = None) -> Dict[str, List[str]]:
+    """Por red, las bandas que se publicaran sin etiquetar (para avisar en el borrador)."""
+    cuentas = cargar_cuentas() if cuentas is None else cuentas
+    return {
+        red: [b for b in bandas if not (cuentas.get(b.strip().lower()) or {}).get(red)]
+        for red in ("x", "instagram", "tiktok")
+    }
+
+
+def _linea_bandas(bandas: List[str], red: str, cuentas: Dict[str, Dict[str, str]]) -> str:
+    if not bandas:
+        return ""
+    return "Suenan: " + ", ".join(mencion(b, red, cuentas) for b in bandas)
+
+
+def _componer(cuerpo: str, bandas: List[str], red: str, cuentas: Dict[str, Dict[str, str]], cierre: str = "") -> str:
+    """
+    cuerpo + linea de bandas + cierre (enlace o "Enlace en bio"), respetando el limite de la red.
+    En X, si no caben todas las bandas, se ponen las que quepan y "y mas".
+    """
+    limite = LIMITES.get(red, 2200)
+    partes_fin = f"\n{cierre}" if cierre else ""
+    for n in range(len(bandas), -1, -1):
+        linea = _linea_bandas(bandas[:n], red, cuentas)
+        if linea and n < len(bandas):
+            linea += " y más"
+        texto = cuerpo + (f"\n\n{linea}" if linea else "") + partes_fin
+        if len(texto) <= limite:
+            return texto
+    return (cuerpo[: max(0, limite - len(partes_fin) - 3)] + "...") + partes_fin
 
 
 def copy_plantilla(
     titulo: str,
     bandas: List[str],
     red: str,
+    cuentas: Optional[Dict[str, Dict[str, str]]] = None,
 ) -> str:
-    """
-    Copy solo CTA: llamada a escuchar. Sin bandas, sin juicios ni valoraciones.
-    """
+    """Copy de plantilla: titulo + CTA + bandas etiquetadas. Sin juicios ni valoraciones."""
+    cuentas = cargar_cuentas() if cuentas is None else cuentas
     frases_cta = [
         "Una hora de buena música.",
         "El indie que más nos gusta.",
@@ -30,12 +84,11 @@ def copy_plantilla(
     cta = frases_cta[idx]
 
     if red == "x":
-        base = f"🕐 {titulo}\n\n{cta}\n{LINK_X}"
-        return base[:280]
+        return _componer(f"🕐 {titulo}\n\n{cta}", bandas, red, cuentas, LINK_X)
     if red == "instagram":
-        return f"Nuevo episodio: {titulo}\n\n{cta} Enlace en bio."
+        return _componer(f"Nuevo episodio: {titulo}\n\n{cta}", bandas, red, cuentas, "Enlace en bio.")
     if red == "tiktok":
-        return f"🕐 {titulo}\n\n{cta} Enlace en bio."
+        return _componer(f"🕐 {titulo}\n\n{cta}", bandas, red, cuentas, "Enlace en bio.")
     return f"{titulo}\n\n{cta}\n\n{LINK_BIO}"
 
 
@@ -60,26 +113,31 @@ def copy_con_ia(
     titulo: str,
     bandas: List[str],
     red: str,
+    cuentas: Optional[Dict[str, Dict[str, str]]] = None,
 ) -> Optional[str]:
     """
-    Copy solo CTA: llamada a escuchar. SIN mencionar bandas. Sin juicios ni valoraciones.
+    La IA escribe solo la entradilla (titulo + llamada a escuchar). La linea con las bandas
+    etiquetadas se añade despues, para que los @ sean exactos y no inventados.
     """
     if not GROQ_API_KEY:
         return None
+    cuentas = cargar_cuentas() if cuentas is None else cuentas
     instrucciones = {
-        "x": f"Para X: MÁXIMO 275 caracteres. Solo título + llamada a escuchar. Incluye SIEMPRE este enlace exacto: {LINK_X}",
-        "instagram": "Para Instagram: MÁXIMO 250 caracteres. Solo título + CTA para escuchar.",
-        "tiktok": "Para TikTok: MÁXIMO 150 caracteres. Solo CTA breve para escuchar.",
+        "x": "Para X: MÁXIMO 140 caracteres.",
+        "instagram": "Para Instagram: MÁXIMO 250 caracteres.",
+        "tiktok": "Para TikTok: MÁXIMO 150 caracteres.",
     }
     prompt = (
         "Eres el community manager del podcast 'A Altas Horas'. "
-        "Escribe UN mensaje para anunciar el episodio. "
-        "REGLAS ESTRICTAS: NO menciones bandas ni artistas. NO hagas juicios ni valoraciones. "
+        "Escribe UNA entradilla breve para anunciar el episodio. "
+        "REGLAS ESTRICTAS: NO hagas juicios ni valoraciones. NO pongas enlaces, arrobas ni hashtags "
+        "(la lista de bandas con sus @ se añade aparte, después de tu texto). "
         "Solo: título del episodio + llamada a la acción para escuchar. "
         "Frases permitidas: 'una hora de buena música', 'el indie que más nos gusta'. "
         f"Título: {titulo}. "
+        f"Bandas del episodio (solo como contexto, puedes nombrar alguna sin @): {', '.join(bandas[:10])}. "
         f"{instrucciones.get(red, '')} "
-        "En español. Sin hashtags. Sin comillas."
+        "En español. Sin comillas."
     )
     try:
         r = requests.post(
@@ -91,41 +149,22 @@ def copy_con_ia(
             json={
                 "model": "llama-3.1-8b-instant",
                 "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": 100,
+                "max_tokens": 120,
             },
             timeout=15,
         )
         if r.status_code == 200:
             data = r.json()
             text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
+            text = re.sub(r"https?://\S+|[@#]\w+", "", text).strip().strip('"\'')
+            text = re.sub(r"[ \t]{2,}", " ", re.sub(r"\s+([,.!?])", r"\1", text)).strip()
             if text:
-                text = text.strip('"\'')
-                if red == "x" and len(text) > 280:
-                    text = text[:277] + "..."
-                if red == "x" and LINK_X not in text:
-                    extra = f" {LINK_X}"
-                    if len(text) + len(extra) <= 280:
-                        text = text + extra
-                    else:
-                        base = text[: max(0, 280 - len(extra) - 1)].rstrip(" .")
-                        text = base + extra
-                if red == "instagram" and len(text) > 400:
-                    text = text[:397] + "..."
-                if red == "tiktok" and len(text) > 200:
-                    text = text[:197] + "..."
-                return text
+                if red == "x":
+                    return _componer(text[:180], bandas, red, cuentas, LINK_X)
+                return _componer(text[:400], bandas, red, cuentas, "Enlace en bio.")
     except Exception:
         pass
     return None
-
-
-def _copy_menciona_bandas(copy: str, bandas: List[str]) -> bool:
-    """True si el copy menciona alguna banda (no queremos eso)."""
-    copy_lower = copy.lower()
-    for b in bandas:
-        if b.lower() in copy_lower:
-            return True
-    return False
 
 
 def generar_copy_y_hashtags(
@@ -135,15 +174,19 @@ def generar_copy_y_hashtags(
 ) -> dict:
     """
     Devuelve {"x": {"copy": "...", "hashtags": []}, "instagram": ..., "tiktok": ...}
-    Copy solo CTA, sin bandas ni valoraciones.
+    Cada copy nombra las bandas y las etiqueta con su @ en esa red (cuentas_bandas.json).
+    "sin_cuenta" lista las bandas que van sin etiquetar en esa red.
     """
+    cuentas = cargar_cuentas()
+    faltan = bandas_sin_cuenta(bandas, cuentas)
     resultado = {}
     for red in ("x", "instagram", "tiktok"):
-        copy = copy_con_ia(titulo, bandas, red) if usar_ia else None
-        if not copy or _copy_menciona_bandas(copy, bandas):
-            copy = copy_plantilla(titulo, bandas, red)
+        copy = copy_con_ia(titulo, bandas, red, cuentas) if usar_ia else None
+        if not copy:
+            copy = copy_plantilla(titulo, bandas, red, cuentas)
         resultado[red] = {
             "copy": copy,
             "hashtags": sugerir_hashtags(titulo, bandas, red),
+            "sin_cuenta": faltan[red],
         }
     return resultado
