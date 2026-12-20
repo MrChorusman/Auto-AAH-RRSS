@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Panel de contenidos · A Altas Horas</title>
+  <link rel="icon" href="../aahoras_logo.jpeg" />
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="marca">
+      <img src="../aahoras_logo.jpeg" alt="" />
+      <div>
+        <h1>A Altas Horas</h1>
+        <p>Panel de contenidos</p>
+      </div>
+    </div>
+    <nav class="pestanas" id="pestanas" aria-label="Secciones">
+      <button data-vista="semana" class="activa">Esta semana</button>
+      <button data-vista="borradores">Borradores <span class="num" data-cuenta="borradores"></span></button>
+      <button data-vista="ideas">Ideas <span class="num" data-cuenta="ideas"></span></button>
+      <button data-vista="cola">Cola <span class="num" data-cuenta="cola"></span></button>
+      <button data-vista="publicado">Publicado <span class="num" data-cuenta="publicado"></span></button>
+    </nav>
+    <div class="acciones-top">
+      <button id="btn-nuevo" class="btn primario">+ Nueva idea</button>
+      <button id="btn-recargar" class="btn icono" title="Recargar">⟳</button>
+      <button id="btn-ajustes" class="btn icono" title="Ajustes">⚙</button>
+    </div>
+  </header>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <main id="vista" class="vista" aria-live="polite"></main>
+
+  <!-- Editor de un item -->
+  <dialog id="dlg-editor" class="dlg ancho">
+    <div id="editor-modal"></div>
+  </dialog>
+
+  <!-- Ajustes -->
+  <dialog id="dlg-ajustes" class="dlg">
+    <form method="dialog" id="form-ajustes">
+      <h2>Ajustes</h2>
+      <p class="ayuda">
+        Para guardar cambios y publicar, el panel usa un token de GitHub que se guarda
+        <strong>solo en este navegador</strong>. Créalo en
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens</a>
+        con acceso solo a este repositorio y permisos <em>Contents: Read and write</em> y <em>Actions: Read and write</em>.
+        Sin token el panel se abre en modo lectura.
+      </p>
+      <label>Token de GitHub
+        <input type="password" id="cfg-token" autocomplete="off" placeholder="github_pat_…" />
+      </label>
+      <label>Repositorio
+        <input type="text" id="cfg-repo" placeholder="MrChorusman/Auto-AAH-RRSS" />
+      </label>
+      <label>Rama de datos
+        <input type="text" id="cfg-rama" placeholder="panel-datos" />
+      </label>
+      <div class="fila-botones">
+        <button type="button" class="btn" id="cfg-borrar">Olvidar token</button>
+        <span class="hueco"></span>
+        <button value="cancel" class="btn">Cancelar</button>
+        <button value="ok" class="btn primario" id="cfg-guardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Publicar ahora -->
+  <dialog id="dlg-publicar" class="dlg">
+    <form method="dialog" id="form-publicar">
+      <h2>Publicar ahora</h2>
+      <p class="ayuda">Se publica en las redes marcadas. Tarda uno o dos minutos; el resultado aparece aquí solo.</p>
+      <div id="publicar-redes" class="checks"></div>
+      <div class="fila-botones">
+        <span class="hueco"></span>
+        <button value="cancel" class="btn">Cancelar</button>
+        <button value="ok" class="btn peligro">Publicar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Programar -->
+  <dialog id="dlg-programar" class="dlg">
+    <form method="dialog" id="form-programar">
+      <h2>Programar publicación</h2>
+      <p class="ayuda">Se publicará en las redes activas en la primera revisión después de esta hora (cada hora, en el minuto 7).</p>
+      <label>Fecha y hora (tu hora local)
+        <input type="datetime-local" id="programar-fecha" required />
+      </label>
+      <div class="fila-botones">
+        <button type="button" class="btn" id="programar-quitar">Quitar programación</button>
+        <span class="hueco"></span>
+        <button value="cancel" class="btn">Cancelar</button>
+        <button value="ok" class="btn primario">Programar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="tpl-vacio">
+    <div class="vacio">
+      <p class="vacio-titulo"></p>
+      <p class="vacio-texto"></p>
+    </div>
+  </template>
+
+  <script src="panel.js"></script>
+</body>
+</html>

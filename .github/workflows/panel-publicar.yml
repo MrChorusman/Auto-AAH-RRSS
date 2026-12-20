@@ -1,0 +1,86 @@
+# Publica lo que se aprueba en el panel de contenidos (docs/panel).
+# - "Publicar ahora" en el panel lanza este workflow con el id del item.
+# - Cada hora revisa si hay publicaciones programadas cuya hora ya ha llegado.
+name: Panel - publicar
+
+on:
+  workflow_dispatch:
+    inputs:
+      item:
+        description: "Id del item del panel (vacío = publicar los programados)"
+        required: false
+        default: ""
+      redes:
+        description: "Redes separadas por comas (vacío = todas las activas)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "7 * * * *"
+
+permissions:
+  contents: write   # escribe el resultado en la rama panel-datos
+
+concurrency:
+  group: panel-datos
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PANEL_RAMA: panel-datos
+      TWITTER_API_KEY: ${{ secrets.TWITTER_API_KEY }}
+      TWITTER_API_SECRET: ${{ secrets.TWITTER_API_SECRET }}
+      TWITTER_ACCESS_TOKEN: ${{ secrets.TWITTER_ACCESS_TOKEN }}
+      TWITTER_ACCESS_TOKEN_SECRET: ${{ secrets.TWITTER_ACCESS_TOKEN_SECRET }}
+      TWITTER_BEARER_TOKEN: ${{ secrets.TWITTER_BEARER_TOKEN }}
+      META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+      META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+      INSTAGRAM_BUSINESS_ID: ${{ secrets.INSTAGRAM_BUSINESS_ID }}
+      TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+      TIKTOK_OPEN_ID: ${{ secrets.TIKTOK_OPEN_ID }}
+      LINK_BIO: ${{ vars.LINK_BIO || 'https://t.co/6JkMQXIgit' }}
+      LINK_X: ${{ vars.LINK_X || 'https://t.co/6JkMQXIgit' }}
+    steps:
+      # Salida rápida si no hay nada programado: evita instalar dependencias cada hora.
+      - name: ¿Hay algo que publicar?
+        id: check
+        env:
+          ITEM: ${{ github.event.inputs.item }}
+        run: |
+          if [ -n "$ITEM" ]; then echo "seguir=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          json=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/${{ github.repository }}/contents/contenido.json?ref=$PANEL_RAMA" || echo '{}')
+          if echo "$json" | grep -Eq '"estado": *"programado"'; then
+            echo "seguir=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "No hay nada programado."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.seguir == '1'
+
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.seguir == '1'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        if: steps.check.outputs.seguir == '1'
+        run: pip install -r requirements.txt
+
+      - name: Publicar
+        if: steps.check.outputs.seguir == '1'
+        env:
+          ITEM: ${{ github.event.inputs.item }}
+          REDES: ${{ github.event.inputs.redes }}
+        run: |
+          if [ -n "$ITEM" ]; then
+            python scripts/panel_publicar.py --item "$ITEM" --redes "$REDES"
+          else
+            python scripts/panel_publicar.py --programados
+          fi

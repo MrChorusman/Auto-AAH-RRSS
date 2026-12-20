@@ -141,3 +141,19 @@ Variables opcionales (pestaña *Variables*): `RSS_URL`, `LINK_BIO`, `LINK_X`. Si
 ## Sin presupuesto
 
 Todo lo que usa el proyecto tiene plan gratuito: Python, feedparser, Pillow, Telegram Bot API, Twitter API (nivel free), Groq (free tier). Instagram y TikTok se apoyan en assets generados y publicación manual hasta que conectes sus APIs si lo deseas.
+
+## Panel de contenidos
+
+Web en GitHub Pages para revisar, editar, aprobar, programar y publicar el contenido: **`https://mrchorusman.github.io/Auto-AAH-RRSS/panel/`** (código en `docs/panel/`). Para ver cómo funciona sin tocar nada: añade `?demo=1` a la dirección.
+
+Secciones: **Esta semana** (el episodio nuevo con imagen y textos de X, Instagram y TikTok), **Borradores**, **Ideas** (contenido viral y propuestas), **Cola** (aprobado y programado) y **Publicado** (histórico; los descartados están al final).
+
+Cómo funciona:
+
+- Los datos viven en la rama **`panel-datos`** del repo: `contenido.json` y las imágenes en `media/<id>/`. Se crea sola la primera vez.
+- `main.py` añade cada lunes el borrador del episodio al panel (`src/panel_datos.py`). Necesita `GITHUB_TOKEN` (en GitHub Actions ya existe; en local, un token con permiso de escritura) y `GITHUB_REPOSITORY`. Sin token escribe en `generado/panel/` para probar. `PANEL_DESACTIVADO=1` lo apaga.
+- **Publicar ahora** lanza el workflow `.github/workflows/panel-publicar.yml`, que publica con `scripts/panel_publicar.py` y deja en el panel el resultado de cada red (o el error). Ese mismo workflow revisa cada hora (minuto 7) lo **programado** cuya hora ya ha llegado.
+- El texto publicado es el texto + los hashtags de cada red. El contador avisa si te pasas (X cuenta cada enlace como 23 caracteres).
+- Para editar desde el navegador: crea un [fine-grained token](https://github.com/settings/personal-access-tokens/new) solo para este repo con *Contents: Read and write* y *Actions: Read and write*, y pégalo en ⚙ Ajustes. Se guarda solo en ese navegador. Sin token el panel es de solo lectura.
+- Secretos del repo que usa el workflow: `TWITTER_*`, `META_ACCESS_TOKEN`, `META_PAGE_ID`, `INSTAGRAM_BUSINESS_ID`, `TIKTOK_ACCESS_TOKEN`, `TIKTOK_OPEN_ID` (Settings → Secrets and variables → Actions).
+- El repo es público: lo que hay en `panel-datos` (borradores e ideas) también se puede leer.
