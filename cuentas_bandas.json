@@ -1,0 +1,4 @@
+{
+  "_instrucciones": "Usuario de cada banda en cada red, sin @. Clave = nombre de la banda tal como sale en Ivoox (da igual mayusculas). Si falta una red, la banda se escribe con su nombre, sin etiquetar. Las claves que empiezan por _ se ignoran.",
+  "_ejemplo": {"x": "usuario_en_x", "instagram": "usuario_en_instagram", "tiktok": "usuario_en_tiktok"}
+}

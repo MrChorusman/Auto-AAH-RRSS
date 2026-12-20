@@ -5,6 +5,7 @@ Responde a: /ver, /publicar_x, /publicar_instagram, /publicar_tiktok, /cancelar.
 En GitHub Actions no se usa este archivo sino bot/procesar_telegram.py.
 No ejecutes los dos a la vez: Telegram solo entrega cada mensaje a uno de ellos.
 """
+import asyncio
 import sys
 from pathlib import Path
 
@@ -27,7 +28,8 @@ def _comando(accion):
         if not _autorizado(update):
             await update.message.reply_text("No autorizado.")
             return
-        await update.message.reply_text(accion())
+        # Publicar en Instagram/TikTok puede tardar 1-2 min: no bloquear el bot mientras tanto
+        await update.message.reply_text(await asyncio.to_thread(accion))
 
     return handler
 

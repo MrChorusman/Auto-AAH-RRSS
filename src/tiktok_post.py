@@ -1,88 +1,102 @@
 # -*- coding: utf-8 -*-
 """
-Publica en TikTok usando Content Posting API (foto).
-Endpoint base: https://open.tiktokapis.com
+Publica en TikTok usando Content Posting API (foto, PULL_FROM_URL).
+La imagen se publica antes en GitHub Pages, cuyo prefijo
+https://mrchorusman.github.io/Auto-AAH-RRSS/ esta verificado en el portal de TikTok.
+TikTok solo acepta JPEG o WEBP, <= 1080p (src/github_pages.py ya la convierte).
 """
+import time
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Tuple
 
 import requests
 
 from config import TIKTOK_ACCESS_TOKEN
+from src.github_pages import publicar_imagen
+
+API = "https://open.tiktokapis.com/v2/post/publish"
 
 
-def _subir_imagen_publica(image_path: Path) -> Optional[str]:
-    """Sube imagen a URL publica temporal (catbox.moe)."""
-    if not image_path or not Path(image_path).exists():
-        return None
-    try:
-        with open(image_path, "rb") as f:
-            files = {"fileToUpload": (Path(image_path).name, f, "image/png")}
-            data = {"reqtype": "fileupload"}
-            r = requests.post("https://catbox.moe/user/api.php", data=data, files=files, timeout=30)
-        if r.status_code == 200:
-            url = r.text.strip()
-            if url.startswith("http"):
-                return url
-    except Exception:
-        pass
-    return None
+def _headers() -> dict:
+    return {
+        "Authorization": f"Bearer {TIKTOK_ACCESS_TOKEN}",
+        "Content-Type": "application/json; charset=UTF-8",
+    }
+
+
+def _ok(r: requests.Response, d: dict) -> bool:
+    return r.status_code == 200 and d.get("error", {}).get("code") in ("ok", None)
+
+
+def _error(d: dict, por_defecto: str) -> str:
+    e = d.get("error") or {}
+    code = e.get("code")
+    msg = e.get("message") or por_defecto
+    return f"{msg} ({code})" if code and code != "ok" else msg
 
 
 def _query_creator_info() -> Tuple[bool, dict]:
-    if not TIKTOK_ACCESS_TOKEN:
-        return False, {"error": "Falta TIKTOK_ACCESS_TOKEN"}
     try:
-        r = requests.post(
-            "https://open.tiktokapis.com/v2/post/publish/creator_info/query/",
-            headers={
-                "Authorization": f"Bearer {TIKTOK_ACCESS_TOKEN}",
-                "Content-Type": "application/json; charset=UTF-8",
-            },
-            json={},
-            timeout=20,
-        )
+        r = requests.post(f"{API}/creator_info/query/", headers=_headers(), json={}, timeout=20)
         d = r.json()
-        if r.status_code == 200 and d.get("error", {}).get("code") in ("ok", None):
-            return True, d
-        return False, d
-    except Exception as e:
+        return _ok(r, d), d
+    except (requests.RequestException, ValueError) as e:
         return False, {"error": {"message": str(e)}}
+
+
+def _consultar_estado(publish_id: str, intentos: int = 12, pausa: int = 5) -> Tuple[str, str]:
+    """Devuelve (status, fail_reason). Para en cuanto TikTok da un estado final."""
+    estado, motivo = "PROCESSING_DOWNLOAD", ""
+    for _ in range(intentos):
+        time.sleep(pausa)
+        try:
+            r = requests.post(f"{API}/status/fetch/", headers=_headers(), json={"publish_id": publish_id}, timeout=20)
+            d = r.json()
+        except (requests.RequestException, ValueError):
+            continue
+        data = d.get("data") or {}
+        estado = data.get("status", estado)
+        motivo = data.get("fail_reason", "")
+        if estado in ("PUBLISH_COMPLETE", "FAILED", "SEND_TO_USER_INBOX"):
+            break
+    return estado, motivo
 
 
 def publicar_tiktok(copy_tiktok: str, ruta_imagen: Path) -> Tuple[bool, str]:
     """
     Publica una foto en TikTok.
-    Si no hay permisos de direct post en app auditada, puede limitarse a SELF_ONLY.
+    Mientras la app no pase la auditoria de TikTok, solo se puede publicar en privado (SELF_ONLY).
     """
     if not TIKTOK_ACCESS_TOKEN:
         return False, "Falta TIKTOK_ACCESS_TOKEN en .env"
 
-    image_url = _subir_imagen_publica(ruta_imagen)
-    if not image_url:
-        return False, "No se pudo obtener URL publica de la imagen para TikTok"
-
     ok_info, info = _query_creator_info()
-    privacy = "SELF_ONLY"
-    if ok_info:
-        # Intentar usar privacidad publica si el creator lo permite
-        levels = info.get("data", {}).get("privacy_level_options", []) or []
-        if "PUBLIC_TO_EVERYONE" in levels:
-            privacy = "PUBLIC_TO_EVERYONE"
-        elif levels:
-            privacy = levels[0]
+    if not ok_info:
+        return False, f"TikTok rechazo la consulta del creador: {_error(info, 'error desconocido')}"
+    levels = (info.get("data") or {}).get("privacy_level_options") or []
+    if "PUBLIC_TO_EVERYONE" in levels:
+        privacy = "PUBLIC_TO_EVERYONE"
+    elif levels:
+        privacy = levels[0]
+    else:
+        privacy = "SELF_ONLY"
 
-    title = (copy_tiktok or "").strip()
-    if len(title) > 90:
-        title = title[:87] + "..."
+    ok, image_url = publicar_imagen(ruta_imagen)
+    if not ok:
+        return False, f"No se pudo publicar la imagen en GitHub Pages: {image_url}"
+
+    texto = (copy_tiktok or "").strip()
+    title = texto if len(texto) <= 90 else texto[:87] + "..."
 
     payload = {
         "post_info": {
             "title": title,
+            "description": texto[:4000],
             "privacy_level": privacy,
             "disable_comment": False,
-            "disable_duet": False,
-            "disable_stitch": False,
+            "auto_add_music": True,
+            "brand_content_toggle": False,
+            "brand_organic_toggle": False,
         },
         "source_info": {
             "source": "PULL_FROM_URL",
@@ -94,20 +108,21 @@ def publicar_tiktok(copy_tiktok: str, ruta_imagen: Path) -> Tuple[bool, str]:
     }
 
     try:
-        r = requests.post(
-            "https://open.tiktokapis.com/v2/post/publish/content/init/",
-            headers={
-                "Authorization": f"Bearer {TIKTOK_ACCESS_TOKEN}",
-                "Content-Type": "application/json; charset=UTF-8",
-            },
-            json=payload,
-            timeout=30,
-        )
+        r = requests.post(f"{API}/content/init/", headers=_headers(), json=payload, timeout=30)
         d = r.json()
-        if r.status_code == 200 and d.get("error", {}).get("code") in ("ok", None):
-            publish_id = d.get("data", {}).get("publish_id", "")
-            return True, f"Publicacion TikTok iniciada. publish_id={publish_id or 'n/a'}"
-        err = d.get("error", {}).get("message", "Error en TikTok publish init")
-        return False, err
-    except Exception as e:
+    except (requests.RequestException, ValueError) as e:
         return False, f"Excepcion TikTok: {e}"
+    if not _ok(r, d):
+        err = _error(d, "Error en TikTok publish init")
+        if "url_ownership_unverified" in err:
+            err += f". Verifica el prefijo de {image_url.rsplit('/', 2)[0]}/ en TikTok Developers > URL properties"
+        return False, err
+
+    publish_id = (d.get("data") or {}).get("publish_id", "")
+    estado, motivo = _consultar_estado(publish_id) if publish_id else ("", "")
+    if estado == "FAILED":
+        return False, f"TikTok no pudo publicar: {motivo or 'sin motivo'} (publish_id={publish_id})"
+    visibilidad = "" if privacy == "PUBLIC_TO_EVERYONE" else f" Visibilidad: {privacy} (app sin auditar)."
+    if estado == "PUBLISH_COMPLETE":
+        return True, f"Publicado en TikTok.{visibilidad}"
+    return True, f"Publicacion TikTok en curso ({estado or 'sin estado'}), publish_id={publish_id}.{visibilidad}"

@@ -17,13 +17,8 @@ NOMBRES = {"x": "X", "instagram": "Instagram", "tiktok": "TikTok"}
 SIN_BORRADOR = "No hay borrador pendiente. Se genera solo los lunes, o con /bandas si faltaban bandas."
 
 
-def _publicar_x(copy: str, img: Path) -> Tuple[bool, str]:
-    ok = publicar_x(copy, img)
-    return ok, "" if ok else "revisa los secretos TWITTER_* y que el borrador tenga imagen"
-
-
 _PUBLICADORES: Dict[str, Callable[[str, Path], Tuple[bool, str]]] = {
-    "x": _publicar_x,
+    "x": publicar_x,
     "instagram": publicar_instagram,
     "tiktok": publicar_tiktok,
 }
@@ -54,7 +49,7 @@ def publicar(red: str) -> str:
     ok, msg = _PUBLICADORES[red](copy, Path(img) if img else None)
     if ok:
         marcar_publicado(red)
-        return f"✅ Publicado en {nombre}."
+        return f"✅ {msg}" if msg else f"✅ Publicado en {nombre}."
     return f"❌ Error al publicar en {nombre}: {msg}"
 
 

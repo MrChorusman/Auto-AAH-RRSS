@@ -10,7 +10,8 @@ on:
   workflow_dispatch:   # botón "Run workflow" para no esperar
 
 permissions:
-  contents: write
+  contents: write   # estado del bot e imágenes en docs/media
+  pages: write      # pedir a GitHub Pages que publique la imagen nueva
 
 concurrency:
   group: bot-estado
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   procesar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       OUTPUT_DIR: estado/generado
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -32,6 +33,10 @@ jobs:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
       META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+      META_APP_ID: ${{ secrets.META_APP_ID }}
+      META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+      # Sube las imágenes de Instagram/TikTok a docs/media (GitHub Pages)
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       INSTAGRAM_BUSINESS_ID: ${{ secrets.INSTAGRAM_BUSINESS_ID }}
       TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
       TIKTOK_OPEN_ID: ${{ secrets.TIKTOK_OPEN_ID }}

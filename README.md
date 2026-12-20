@@ -10,7 +10,7 @@ Automatización **gratuita** para publicar en **X**, **Instagram** y **TikTok** 
    - Si no hay bandas → te avisa por **Telegram** y **bloquea** hasta que confirmes (respondiendo con la lista).
    - Si hay bandas → genera **variantes de imagen** (logo + título) y **textos** por red (X, Instagram, TikTok) con tono cercano/irónico y “enlace en bio”.
 3. Te envía el **borrador a Telegram** (imagen + textos + hashtags).
-4. Tú **revisas** y, cuando quieras, usas el bot: **/publicar_x** para publicar en X. Para Instagram y TikTok se generan los assets en la carpeta `generado/` para que puedas subirlos manualmente (o conectar APIs después).
+4. Tú **revisas** y, cuando quieras, usas el bot: **/publicar_x**, **/publicar_instagram** o **/publicar_tiktok**.
 
 ## Requisitos (todo gratuito)
 
@@ -60,6 +60,8 @@ Comandos del bot:
 
 - **/ver** – Ver el borrador pendiente.
 - **/publicar_x** – Publicar en X el borrador actual (texto + imagen).
+- **/publicar_instagram** – Publicar en Instagram (feed).
+- **/publicar_tiktok** – Publicar en TikTok (foto).
 - **/cancelar** – Borrar el borrador pendiente.
 
 ### Programar revisión los lunes (8h, 9h, 10h)
@@ -106,7 +108,8 @@ Cada red se publica una sola vez por borrador, aunque repitas el comando.
 
 - Obligatorios: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
 - X: `TWITTER_API_KEY`, `TWITTER_API_SECRET`, `TWITTER_ACCESS_TOKEN`, `TWITTER_ACCESS_TOKEN_SECRET` (y `TWITTER_BEARER_TOKEN`, que hoy no se usa)
-- Instagram: `META_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ID` (y `META_PAGE_ID`, que hoy no se usa)
+- Instagram: `META_ACCESS_TOKEN` (mejor el token de página que no caduca, ver "Token de Meta"), `INSTAGRAM_BUSINESS_ID`, `META_PAGE_ID`, y opcionales `META_APP_ID`, `META_APP_SECRET` para comprobar el token
+- Las imágenes de Instagram y TikTok se suben a `docs/media/` con el `GITHUB_TOKEN` automático de Actions: no hace falta crear ningún secreto para eso
 - TikTok: `TIKTOK_ACCESS_TOKEN`, `TIKTOK_OPEN_ID`
 - Opcional: `GROQ_API_KEY` (copy con IA)
 
@@ -118,12 +121,41 @@ Variables opcionales (pestaña *Variables*): `RSS_URL`, `LINK_BIO`, `LINK_X`. Si
 - El repo es público, así que la rama `bot-estado` (borrador e imágenes) también se ve. No contiene claves.
 - GitHub pausa los workflows programados de un repo público tras 60 días sin actividad; los commits semanales en `bot-estado` deberían evitarlo, pero si se para, actívalo en *Actions*.
 
+## Bandas etiquetadas
+
+Los textos de cada red nombran las bandas del episodio y las etiquetan con su @ de esa red.
+Los usuarios se guardan en `cuentas_bandas.json` (nombre de la banda tal como sale en Ivoox -> usuario en
+`x`, `instagram` y `tiktok`, sin @). Si falta alguno, la banda se escribe sin etiquetar y el borrador de
+Telegram avisa de cuáles faltan.
+
 ## Instagram y TikTok
 
-- **Imágenes** (post + variantes para story): en `generado/` (por ejemplo `aah_episodio_abajo.png`, `aah_episodio_arriba.png`).
-- **Textos y hashtags**: se envían en el mensaje de Telegram.
-- La sintonía del programa (*Blue Lining, white trenchcoat* – Mando Diao) puedes añadirla al subir la Story/Reel manualmente; el script no incluye audio por defecto para evitar temas de derechos.
-- Para **TikTok**: de momento se genera la imagen y el texto; puedes crear el vídeo con otra herramienta (p. ej. imagen + audio) y subirlo, o más adelante integrar la API de TikTok si la tienes.
+Las dos APIs descargan la imagen desde una URL pública. El bot la convierte a JPEG (máx. 1080 px),
+la sube con la API de GitHub a `docs/media/` de este repo y espera a que **GitHub Pages** la sirva en
+`https://mrchorusman.github.io/Auto-AAH-RRSS/media/...` (suele tardar 30-90 s). Ese prefijo es el
+verificado en TikTok Developers (URL properties), requisito de `PULL_FROM_URL`.
+
+Configuración en `.env`:
+
+- `GITHUB_TOKEN`: token *fine-grained* con acceso solo a este repo y permiso **Contents: Read and write**.
+- GitHub Pages activo sobre la rama `main`, carpeta `/docs`.
+- Instagram: `META_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ID`, `META_PAGE_ID`, `META_APP_ID`, `META_APP_SECRET`.
+- TikTok: `TIKTOK_ACCESS_TOKEN` (scope `video.publish`). Mientras la app no pase la auditoría de TikTok,
+  las publicaciones salen en privado (`SELF_ONLY`).
+
+### Token de Meta
+
+Un token de usuario de Meta caduca a los ~60 días. Con `META_APP_ID` y `META_APP_SECRET` en `.env`:
+
+```bash
+python renovar_token_meta.py --pagina   # guarda un token de página que no caduca (recomendado, una vez)
+python renovar_token_meta.py            # ver estado / renovar el token de usuario
+```
+
+El token se guarda en `.meta_token.json` (fuera de git). En GitHub Actions ese fichero no se conserva entre
+ejecuciones: guarda el token de página como secreto `META_ACCESS_TOKEN` (ejecuta el script en el Mac y copia
+el `access_token` de `.meta_token.json`). Además, antes de cada publicación en Instagram
+se comprueba el token y, si es de usuario y le quedan menos de 15 días, se renueva solo.
 
 ## Estructura
 
@@ -131,13 +163,17 @@ Variables opcionales (pestaña *Variables*): `RSS_URL`, `LINK_BIO`, `LINK_X`. Si
 - `config.py` – Variables de entorno.
 - `src/rss.py` – Lectura del feed y extracción de bandas.
 - `src/image_gen.py` – Variantes logo + título.
-- `src/copy_gen.py` – Textos y hashtags (plantilla + opcional Groq).
+- `src/copy_gen.py` – Textos y hashtags (plantilla + opcional Groq), con las bandas etiquetadas.
+- `cuentas_bandas.json` – Usuario de cada banda en X, Instagram y TikTok.
 - `src/telegram_send.py` – Envío del borrador por Telegram.
-- `src/twitter_post.py` – Publicación en X.
+- `src/twitter_post.py` – Publicación en X (devuelve el motivo del error).
+- `src/instagram_post.py`, `src/tiktok_post.py` – Publicación en Instagram y TikTok.
+- `src/github_pages.py` – Publica la imagen en GitHub Pages para Instagram/TikTok.
+- `src/meta_token.py`, `renovar_token_meta.py` – Comprobación y renovación del token de Meta.
 - `src/estado_borrador.py` – Guardar/cargar borrador para el bot.
-- `bot/bot.py` – Bot de Telegram (comandos /ver, /publicar_x, /cancelar).
+- `bot/bot.py` – Bot de Telegram (comandos /ver, /publicar_x, /publicar_instagram, /publicar_tiktok, /cancelar).
 - `generado/` – Imágenes y borrador actual (creado al ejecutar).
 
 ## Sin presupuesto
 
-Todo lo que usa el proyecto tiene plan gratuito: Python, feedparser, Pillow, Telegram Bot API, Twitter API (nivel free), Groq (free tier). Instagram y TikTok se apoyan en assets generados y publicación manual hasta que conectes sus APIs si lo deseas.
+Todo lo que usa el proyecto tiene plan gratuito: Python, feedparser, Pillow, Telegram Bot API, Twitter API (nivel free), Groq (free tier).
