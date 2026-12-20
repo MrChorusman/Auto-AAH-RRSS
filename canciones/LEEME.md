@@ -27,19 +27,8 @@ canciones a una carpeta con el número del episodio, tal y como sale en el títu
    con acceso **solo** a `AAH-canciones` y permiso *Contents: Read-only*.
 3. En `Auto-AAH-RRSS` → Settings → Secrets and variables → Actions, añadir los secretos
    `CANCIONES_TOKEN` (el token) y `ELEVENLABS_API_KEY`.
-4. En `.github/workflows/revision-lunes.yml`, añadir `ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}`
-   al bloque `env` y este paso justo antes de "Revisar RSS y mandar borrador":
-
-```yaml
-      - name: Bajar canciones (repositorio privado)
-        uses: actions/checkout@v5
-        continue-on-error: true   # sin canciones, el vídeo usa iTunes o sale sin música
-        with:
-          repository: MrChorusman/AAH-canciones
-          token: ${{ secrets.CANCIONES_TOKEN }}
-          path: canciones
-          fetch-depth: 1
-```
+4. El flujo de los lunes (`.github/workflows/revision-lunes.yml`) ya baja este repositorio en `canciones/`
+   y usa `ELEVENLABS_API_KEY`. Si falta el token, el vídeo se hace igual con las preescuchas de iTunes.
 
 ## En local (Mac)
 

@@ -3,11 +3,13 @@
 Flujo principal: revisar RSS (lunes 8h/9h/10h), generar borrador y enviar a Telegram.
 Ejecutar con: python main.py
 Con bandas manuales (si no se extrajeron del feed): BANDAS="Artista 1, Artista 2" python main.py
-Programar con cron: 0 8,9,10 * * 1 cd "/Applications/Auto AAH RRSS" && python main.py
+En GitHub Actions lo lanza .github/workflows/revision-lunes.yml (lunes por la mañana).
+En local, con cron: 0 8,9,10 * * 1 cd /ruta/al/repo && python main.py
 """
 import os
 import sys
 from pathlib import Path
+from typing import Optional
 
 # Asegurar que se importe config desde la raíz
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,7 +34,13 @@ from src.telegram_send import enviar_borrador, enviar_sin_bandas
 ARCHIVO_ESTADO = OUTPUT_DIR / "ultimo_episodio.txt"
 
 
-def main() -> int:
+def _limpiar_imagenes_antiguas() -> None:
+    """Borra las imágenes del episodio anterior para que la carpeta de estado no crezca."""
+    for p in OUTPUT_DIR.glob("aah_*.png"):
+        p.unlink()
+
+
+def main(bandas_manual: Optional[str] = None) -> int:
     if not RSS_URL:
         print("Configura RSS_URL en .env")
         return 1
@@ -47,14 +55,18 @@ def main() -> int:
         return 0
 
     # Si no hay bandas, usar BANDAS en env o avisar por Telegram y bloquear
-    bandas_manual = os.getenv("BANDAS", "").strip()
+    if bandas_manual is None:
+        bandas_manual = os.getenv("BANDAS", "")
+    bandas_manual = bandas_manual.strip()
     if not ep.bandas:
         if bandas_manual:
             ep.bandas = [b.strip() for b in bandas_manual.split(",") if b.strip()]
         if not ep.bandas:
             enviar_sin_bandas(ep.titulo, ep.guid)
-            print("Episodio sin bandas. Enviado aviso a Telegram. Para desbloquear: BANDAS=\"A, B, C\" python main.py")
+            print("Episodio sin bandas. Enviado aviso a Telegram. Para desbloquear: /bandas A, B, C en el bot (o BANDAS=\"A, B, C\" python main.py)")
             return 0
+
+    _limpiar_imagenes_antiguas()
 
     # Generar imágenes: collage con portadas reales (iTunes) como principal
     imagenes = []
@@ -107,6 +119,9 @@ def main() -> int:
         )
     except Exception as e:
         print(f"No se pudo generar el vídeo vertical: {e}")
+    # La voz y los fragmentos ya van dentro del vídeo: no se guardan en el estado del bot
+    for tmp in [OUTPUT_DIR / "aah_locucion.mp3", *OUTPUT_DIR.glob("aah_fragmento_*.m4a")]:
+        tmp.unlink(missing_ok=True)
 
     # Copy y hashtags por red
     copies = generar_copy_y_hashtags(ep.titulo, ep.bandas, usar_ia=True)
