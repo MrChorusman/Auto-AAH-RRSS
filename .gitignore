@@ -5,3 +5,4 @@ __pycache__/
 generado/
 .DS_Store
 .meta_token.json
+estado/

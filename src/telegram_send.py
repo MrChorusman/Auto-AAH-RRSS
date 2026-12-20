@@ -91,5 +91,5 @@ def enviar_sin_bandas(titulo: str, guid: str) -> bool:
         f"⚠️ *Episodio nuevo pero sin bandas*\n\n"
         f"*Título:* {titulo}\n"
         f"*Guid:* `{guid}`\n\n"
-        "Responde con la lista de bandas (separadas por comas) para desbloquear y generar el borrador."
+        "Para desbloquear, responde al bot con:\n`/bandas Banda 1, Banda 2, Banda 3`"
     )

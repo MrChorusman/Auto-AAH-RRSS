@@ -83,8 +83,21 @@ def _subir_a_github(nombre: str, contenido: bytes) -> Tuple[bool, str]:
         timeout=60,
     )
     if r.status_code in (200, 201):
+        _pedir_build_pages(headers)
         return True, "subida"
     return False, f"GitHub respondio {r.status_code} al subir la imagen: {r.text[:200]}"
+
+
+def _pedir_build_pages(headers: dict) -> None:
+    """
+    Pide a GitHub Pages que vuelva a publicar el sitio. Hace falta cuando el commit lo hace el
+    GITHUB_TOKEN de Actions, que no siempre dispara el build de Pages. Si falla, no pasa nada:
+    lo normal es que el push ya lo haya disparado.
+    """
+    try:
+        requests.post(f"https://api.github.com/repos/{GITHUB_REPO}/pages/builds", headers=headers, timeout=20)
+    except requests.RequestException:
+        pass
 
 
 def publicar_imagen(image_path: Path) -> Tuple[bool, str]:

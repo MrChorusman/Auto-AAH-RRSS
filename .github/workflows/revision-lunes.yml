@@ -1,0 +1,64 @@
+# Sustituye al cron del Mac: los lunes revisa el RSS y, si hay episodio nuevo,
+# genera el borrador y lo manda a Telegram para aprobarlo.
+name: Revisión de los lunes
+
+on:
+  schedule:
+    # GitHub usa hora UTC. 6-9 UTC cubre las 8, 9 y 10 h de Madrid tanto en
+    # invierno (UTC+1) como en verano (UTC+2). Un episodio ya procesado no se repite.
+    - cron: "0 6-9 * * 1"
+  workflow_dispatch:
+    inputs:
+      bandas:
+        description: "Bandas separadas por comas (solo si el episodio no las trae)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write   # para guardar el estado en la rama bot-estado
+
+# Comparte grupo con telegram-aprobar.yml para que nunca escriban el estado a la vez.
+concurrency:
+  group: bot-estado
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OUTPUT_DIR: estado/generado
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TWITTER_API_KEY: ${{ secrets.TWITTER_API_KEY }}
+      TWITTER_API_SECRET: ${{ secrets.TWITTER_API_SECRET }}
+      TWITTER_ACCESS_TOKEN: ${{ secrets.TWITTER_ACCESS_TOKEN }}
+      TWITTER_ACCESS_TOKEN_SECRET: ${{ secrets.TWITTER_ACCESS_TOKEN_SECRET }}
+      TWITTER_BEARER_TOKEN: ${{ secrets.TWITTER_BEARER_TOKEN }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+      META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+      INSTAGRAM_BUSINESS_ID: ${{ secrets.INSTAGRAM_BUSINESS_ID }}
+      TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+      TIKTOK_OPEN_ID: ${{ secrets.TIKTOK_OPEN_ID }}
+      # Opcionales (Settings > Secrets and variables > Actions > Variables)
+      RSS_URL: ${{ vars.RSS_URL }}
+      LINK_BIO: ${{ vars.LINK_BIO }}
+      LINK_X: ${{ vars.LINK_X }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Bajar estado del bot
+        id: bajar
+        run: scripts/estado.sh bajar
+      - name: Revisar RSS y mandar borrador
+        env:
+          BANDAS: ${{ inputs.bandas }}
+        run: python main.py
+      - name: Guardar estado del bot
+        if: always() && steps.bajar.outcome == 'success'
+        run: scripts/estado.sh subir

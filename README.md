@@ -86,6 +86,41 @@ O usando el script: `chmod +x ejecutar_revision.sh` y en crontab:
 
 Si usas `launchd` en macOS, puedes crear un plist que ejecute `main.py` a esas horas los lunes.
 
+## Ejecutar en GitHub Actions (sin depender del Mac)
+
+Hay dos workflows en `.github/workflows/` que sustituyen al cron y al bot encendido:
+
+| Workflow | Cuándo | Qué hace |
+|---|---|---|
+| `revision-lunes.yml` | Lunes 6, 7, 8 y 9 h UTC (8-10 h Madrid en invierno y verano) y a mano | `python main.py`: RSS, imágenes, copy y borrador a Telegram |
+| `telegram-aprobar.yml` | Cada 10 min de 6 a 22 h UTC y a mano | `python bot/procesar_telegram.py`: lee los comandos del bot y publica |
+
+El borrador, las imágenes y la lista de episodios ya procesados se guardan en la rama
+`bot-estado` (la crea el primer workflow que se ejecute), porque cada ejecución empieza de cero.
+
+Comandos del bot: `/ver`, `/publicar_x`, `/publicar_instagram`, `/publicar_tiktok`,
+`/cancelar` y `/bandas Banda 1, Banda 2` (para un episodio cuyas bandas no salen del RSS).
+La respuesta llega en la siguiente pasada, normalmente en 10-15 minutos. Para no esperar,
+en la pestaña *Actions* pulsa *Run workflow* en "Aprobar desde Telegram".
+Cada red se publica una sola vez por borrador, aunque repitas el comando.
+
+### Secretos (Settings > Secrets and variables > Actions > Secrets)
+
+- Obligatorios: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+- X: `TWITTER_API_KEY`, `TWITTER_API_SECRET`, `TWITTER_ACCESS_TOKEN`, `TWITTER_ACCESS_TOKEN_SECRET` (y `TWITTER_BEARER_TOKEN`, que hoy no se usa)
+- Instagram: `META_ACCESS_TOKEN` (mejor el token de página que no caduca, ver "Token de Meta"), `INSTAGRAM_BUSINESS_ID`, `META_PAGE_ID`, y opcionales `META_APP_ID`, `META_APP_SECRET` para comprobar el token
+- Las imágenes de Instagram y TikTok se suben a `docs/media/` con el `GITHUB_TOKEN` automático de Actions: no hace falta crear ningún secreto para eso
+- TikTok: `TIKTOK_ACCESS_TOKEN`, `TIKTOK_OPEN_ID`
+- Opcional: `GROQ_API_KEY` (copy con IA)
+
+Variables opcionales (pestaña *Variables*): `RSS_URL`, `LINK_BIO`, `LINK_X`. Si no existen se usan los valores por defecto de `config.py`.
+
+### Antes de activarlo
+
+- Apaga el cron y el `bot/bot.py` del Mac: Telegram entrega cada mensaje a un solo lector.
+- El repo es público, así que la rama `bot-estado` (borrador e imágenes) también se ve. No contiene claves.
+- GitHub pausa los workflows programados de un repo público tras 60 días sin actividad; los commits semanales en `bot-estado` deberían evitarlo, pero si se para, actívalo en *Actions*.
+
 ## Bandas etiquetadas
 
 Los textos de cada red nombran las bandas del episodio y las etiquetan con su @ de esa red.
@@ -117,7 +152,9 @@ python renovar_token_meta.py --pagina   # guarda un token de página que no cadu
 python renovar_token_meta.py            # ver estado / renovar el token de usuario
 ```
 
-El token se guarda en `.meta_token.json` (fuera de git). Además, antes de cada publicación en Instagram
+El token se guarda en `.meta_token.json` (fuera de git). En GitHub Actions ese fichero no se conserva entre
+ejecuciones: guarda el token de página como secreto `META_ACCESS_TOKEN` (ejecuta el script en el Mac y copia
+el `access_token` de `.meta_token.json`). Además, antes de cada publicación en Instagram
 se comprueba el token y, si es de usuario y le quedan menos de 15 días, se renueva solo.
 
 ## Estructura
