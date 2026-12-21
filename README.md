@@ -123,14 +123,19 @@ Variables opcionales (pestaña *Variables*): `RSS_URL`, `LINK_BIO`, `LINK_X`. Si
 - **Imágenes** (post + variantes para story): en `generado/` (por ejemplo `aah_episodio_abajo.png`, `aah_episodio_arriba.png`).
 - **Textos y hashtags**: se envían en el mensaje de Telegram.
 - La sintonía del programa (*Blue Lining, white trenchcoat* – Mando Diao) puedes añadirla al subir la Story/Reel manualmente; el script no incluye audio por defecto para evitar temas de derechos.
-- Para **TikTok**: de momento se genera la imagen y el texto; puedes crear el vídeo con otra herramienta (p. ej. imagen + audio) y subirlo, o más adelante integrar la API de TikTok si la tienes.
+- **Vídeo vertical 9:16** (TikTok y Reels): `main.py` genera `generado/aah_video_vertical.mp4` (1080x1920, 10 s, H.264 + AAC) con estilo *cinta de casete*: el casete entra con el título del episodio escrito a rotulador, las bobinas giran y el tracklist aparece canción a canción. Se envía por Telegram junto al borrador. Lleva una pista de audio en silencio para que añadas la sintonía o un sonido de la plataforma al subirlo.
+  - **Con voz** (si hay `ELEVENLABS_API_KEY` en `.env`): una voz de ElevenLabs (Marcos por defecto) saluda y nombra cada banda; tras cada nombre suena un fragmento de su canción (de `canciones/<episodio>/`, ver `canciones/LEEME.md`; si falta, la preescucha de iTunes), el tracklist avanza a ese ritmo y el avatar de un presentador (`assets/avatares/`) mueve la boca con la voz. Dura lo que la locución (~35 s). Gasta unos 230 caracteres de ElevenLabs por vídeo (el plan gratis da 10.000 al mes).
+  - Generarlo a mano: `python -m src.video_gen "A Altas Horas 6x12 - Temples y más" "Temples - Jet Stream Heart" "Tigercub - Fall In Fall Out"`.
+  - Necesita ffmpeg: viene con `imageio-ffmpeg` (en `requirements.txt`); si no, usa el del sistema (`brew install ffmpeg`).
+  - De momento `/publicar_tiktok` y `/publicar_instagram` siguen publicando la imagen; el vídeo se sube a mano.
 
 ## Estructura
 
-- `main.py` – Flujo: RSS → bandas → imagen → copy → Telegram.
+- `main.py` – Flujo: RSS → bandas → imagen → vídeo 9:16 → copy → Telegram.
 - `config.py` – Variables de entorno.
 - `src/rss.py` – Lectura del feed y extracción de bandas.
 - `src/image_gen.py` – Variantes logo + título.
+- `src/video_gen.py` – Vídeo vertical 9:16 (TikTok/Reels) estilo cinta de casete con el tracklist.
 - `src/copy_gen.py` – Textos y hashtags (plantilla + opcional Groq).
 - `src/telegram_send.py` – Envío del borrador por Telegram.
 - `src/twitter_post.py` – Publicación en X.

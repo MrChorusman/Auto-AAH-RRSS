@@ -41,6 +41,9 @@ jobs:
       INSTAGRAM_BUSINESS_ID: ${{ secrets.INSTAGRAM_BUSINESS_ID }}
       TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
       TIKTOK_OPEN_ID: ${{ secrets.TIKTOK_OPEN_ID }}
+      # Vídeo vertical: voz de ElevenLabs y canciones del repositorio privado
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      CANCIONES_DIR: canciones
       # Opcionales (Settings > Secrets and variables > Actions > Variables)
       RSS_URL: ${{ vars.RSS_URL }}
       LINK_BIO: ${{ vars.LINK_BIO }}
@@ -55,6 +58,14 @@ jobs:
       - name: Bajar estado del bot
         id: bajar
         run: scripts/estado.sh bajar
+      - name: Bajar canciones (repositorio privado AAH-canciones)
+        uses: actions/checkout@v5
+        continue-on-error: true   # sin canciones el vídeo sale igual, con preescuchas
+        with:
+          repository: MrChorusman/AAH-canciones
+          token: ${{ secrets.CANCIONES_TOKEN }}
+          path: canciones
+          fetch-depth: 1
       - name: Revisar RSS y mandar borrador
         env:
           BANDAS: ${{ inputs.bandas }}

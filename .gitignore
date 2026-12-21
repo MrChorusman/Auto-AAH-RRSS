@@ -4,4 +4,6 @@ __pycache__/
 *.pyc
 generado/
 .DS_Store
+canciones/*
+!canciones/LEEME.md
 estado/

@@ -43,6 +43,7 @@ def guardar_borrador(
     copies: Dict[str, Dict[str, Any]],
     imagen_path: str,
     imagenes_extra: Optional[List[str]] = None,
+    video_path: Optional[str] = None,
 ) -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     data = {
@@ -52,6 +53,7 @@ def guardar_borrador(
         "copies": copies,
         "imagen_path": _a_relativa(imagen_path),
         "imagenes_extra": [_a_relativa(p) for p in (imagenes_extra or [])],
+        "video_path": _a_relativa(video_path) if video_path else None,
         "publicado": {},
     }
     _escribir(data)
@@ -69,6 +71,7 @@ def cargar_borrador() -> Optional[Dict[str, Any]]:
         data = json.load(f)
     data["imagen_path"] = _a_absoluta(data.get("imagen_path"))
     data["imagenes_extra"] = [_a_absoluta(p) for p in data.get("imagenes_extra", [])]
+    data["video_path"] = _a_absoluta(data.get("video_path"))
     data.setdefault("publicado", {})
     return data
 

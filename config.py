@@ -31,3 +31,11 @@ TIKTOK_OPEN_ID = os.getenv("TIKTOK_OPEN_ID", "")
 # Carpeta donde guardar borradores y assets para revisión.
 # En GitHub Actions apunta a la rama de estado (ver scripts/estado.sh).
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", "").strip() or BASE_DIR / "generado").resolve()
+
+# Locución del vídeo vertical (ElevenLabs). Voz por defecto: Marcos (español peninsular)
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
+ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "wfwG5A1z7UhZfYQ68gAv")
+ELEVENLABS_MODEL = os.getenv("ELEVENLABS_MODEL", "eleven_v4")
+
+# Carpeta con las canciones de cada episodio (en GitHub Actions: checkout de AAH-canciones)
+CANCIONES_DIR = Path(os.getenv("CANCIONES_DIR", str(BASE_DIR / "canciones")))

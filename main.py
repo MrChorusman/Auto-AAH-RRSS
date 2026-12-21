@@ -14,7 +14,7 @@ from typing import Optional
 # Asegurar que se importe config desde la raíz
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from config import OUTPUT_DIR, LOGO_PATH, RSS_URL
+from config import ELEVENLABS_API_KEY, OUTPUT_DIR, LOGO_PATH, RSS_URL
 from src.rss import (
     episodio_ya_procesado,
     marcar_episodio_procesado,
@@ -22,6 +22,10 @@ from src.rss import (
 )
 from src.image_gen import generar_imagen
 from src.image_collage import generar_collage, generar_collage_con_imagenes
+from src.video_gen import generar_video_vertical, separar_titulo
+from src.locucion import generar_locucion, guion_locucion
+from src.musica import descargar_preescucha
+from src.canciones import buscar_canciones, buscar_sintonia, leer_carpeta
 from src.copy_gen import generar_copy_y_hashtags
 from src.estado_borrador import guardar_borrador
 from src.telegram_send import enviar_borrador, enviar_sin_bandas
@@ -85,6 +89,40 @@ def main(bandas_manual: Optional[str] = None) -> int:
     imagenes.extend(variantes_logo)
     imagen_principal = imagenes[0]
 
+    # Vídeo vertical 9:16 para TikTok y Reels (estilo cinta de casete con el tracklist)
+    video_path = None
+    try:
+        pistas = (ep.bandas_y_canciones or [(b, "") for b in ep.bandas])[:7]
+        locucion, fragmentos, sintonia = None, None, None
+        num, _ = separar_titulo(ep.titulo)
+        # Si subisteis la carpeta del episodio (repositorio AAH-canciones), manda su orden
+        carpeta = leer_carpeta(num) if num else []
+        if carpeta:
+            pistas = [(c["banda"], c["cancion"]) for c in carpeta][:7]
+        if ELEVENLABS_API_KEY:
+            # Voz que nombra las bandas + un fragmento de cada canción (licencia OK para redes)
+            try:
+                guion = guion_locucion(ep.titulo, [b for b, _ in pistas], num)
+                locucion = generar_locucion(guion, OUTPUT_DIR / "aah_locucion.mp3")
+                # Primero las canciones que subís a canciones/<episodio>/; si falta alguna, iTunes
+                fragmentos = buscar_canciones(pistas, num)
+                sintonia = buscar_sintonia(num)
+                for i, (b, c) in enumerate(pistas):
+                    if fragmentos[i] is None and c:
+                        fragmentos[i] = descargar_preescucha(b, c, OUTPUT_DIR / f"aah_fragmento_{i}.m4a")
+            except Exception as e:
+                print(f"Sin locución (se hace el vídeo corto sin voz): {e}")
+                locucion, fragmentos = None, None
+        video_path = generar_video_vertical(
+            pistas, ep.titulo, OUTPUT_DIR, prefijo="aah", locucion=locucion, fragmentos=fragmentos,
+            sintonia=sintonia,
+        )
+    except Exception as e:
+        print(f"No se pudo generar el vídeo vertical: {e}")
+    # La voz y los fragmentos ya van dentro del vídeo: no se guardan en el estado del bot
+    for tmp in [OUTPUT_DIR / "aah_locucion.mp3", *OUTPUT_DIR.glob("aah_fragmento_*.m4a")]:
+        tmp.unlink(missing_ok=True)
+
     # Copy y hashtags por red
     copies = generar_copy_y_hashtags(ep.titulo, ep.bandas, usar_ia=True)
 
@@ -96,6 +134,7 @@ def main(bandas_manual: Optional[str] = None) -> int:
         copies=copies,
         imagen_path=str(imagen_principal),
         imagenes_extra=[str(p) for p in imagenes[1:]],
+        video_path=str(video_path) if video_path else None,
     )
 
     # Enviar a Telegram para revisión
@@ -105,6 +144,7 @@ def main(bandas_manual: Optional[str] = None) -> int:
         bandas=ep.bandas,
         copies=copies,
         guid=ep.guid,
+        video_path=video_path,
     )
     if ok:
         marcar_episodio_procesado(ep.guid, str(ARCHIVO_ESTADO))
