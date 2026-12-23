@@ -54,7 +54,7 @@ def guion_locucion(titulo_episodio: str, bandas: Sequence[str], num_episodio: st
         temporada, numero = temporada.lstrip("0") or "0", numero.lstrip("0") or "0"
         episodio = f" Episodio {temporada} por {numero}, ya disponible."
     tag = "[excited] " if ELEVENLABS_MODEL.startswith(("eleven_v3", "eleven_v4")) else ""
-    return f"{tag}¡Buenas noches, gente! Esto es lo que suena esta semana en {NOMBRE_HABLADO}. {lista}{episodio} ¡Escúchalo en el enlace de la bio!"
+    return f"{tag}¡Muy buenas! Esto es lo que suena esta semana en {NOMBRE_HABLADO}. {lista}{episodio} ¡Escúchalo en el enlace de la bio!"
 
 
 def generar_locucion(texto: str, destino: Path) -> Tuple[Path, List[Palabra]]:
